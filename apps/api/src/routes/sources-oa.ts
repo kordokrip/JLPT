@@ -164,10 +164,13 @@ const CONTENT_VERSION_TABLES = [
 sourcesOA.openapi(contentVersionRoute, async (c) => {
   const tables: Record<string, { count: number; updatedAt: number | null }> = {};
 
-  for (const table of CONTENT_VERSION_TABLES) {
-    const row = await c.env.DB.prepare(
+  const stats = await c.env.DB.batch<{ count: number; updatedAt: number | null }>(
+    CONTENT_VERSION_TABLES.map(table => c.env.DB.prepare(
       `SELECT COUNT(*) AS count, MAX(${table.column}) AS updatedAt FROM ${table.name}`,
-    ).first<{ count: number; updatedAt: number | null }>();
+    )),
+  );
+  for (const [index, table] of CONTENT_VERSION_TABLES.entries()) {
+    const row = stats[index]?.results[0];
     tables[table.name] = {
       count: row?.count ?? 0,
       updatedAt: row?.updatedAt ?? null,
