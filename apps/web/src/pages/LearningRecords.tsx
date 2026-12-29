@@ -55,7 +55,12 @@ export default function LearningRecords() {
         {motivation.isError ? (
           <p role="status">{t("study.motivationUnavailable")}</p>
         ) : !motivation.data ? (
-          <p>{t("study.loading")}</p>
+          <>
+            <div className="records-page__motivation-metrics" aria-hidden="true">
+              {metricLabels.map(label => <p key={label}><strong>–</strong><span>{label}</span></p>)}
+            </div>
+            <p className="text-sm" role="status">{t("study.loading")}</p>
+          </>
         ) : (
           <>
             <div className="records-page__motivation-metrics">
@@ -108,7 +113,13 @@ export default function LearningRecords() {
           )}
         </div>
       ) : !data ? (
-        <p>{t("study.loading")}</p>
+        <div className="records-page__pending" role="status">
+          <p>{t("study.loading")}</p>
+          <div className="surface-panel h-32" aria-hidden="true" />
+          <div className="records-page__summary" aria-hidden="true">
+            {[1,2,3,4].map(i => <div key={i} className="surface-panel h-24" />)}
+          </div>
+        </div>
       ) : (
         <>
           <p className="text-sm">{t("study.newRecords")}</p>

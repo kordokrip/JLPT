@@ -1,3 +1,4 @@
+.records-page__pending { display: grid; align-content: start; gap: 1.5rem; min-height: max(32rem, 80vh); }
 .records-page__motivation { display: grid; gap: 1rem; padding: 1rem; }
 .records-page__motivation-metrics { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: .5rem; }
 .records-page__motivation-metrics p { grid-column: span 2; }

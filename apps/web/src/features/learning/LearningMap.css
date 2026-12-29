@@ -32,7 +32,7 @@
 .learning-map__button:active { transform: translateY(2px); border-bottom-width: 2px; }
 .learning-map__secondary { display: grid; gap: 10px; margin-top: 18px; }
 .learning-map__secondary .learning-map__button { width: 100%; }
-.learning-map__journey { display: block; width: 100%; max-height: 100px; height: auto; object-fit: contain; margin: 20px auto 0; }
+.learning-map__journey { display: block; width: 100%; height: 100px; object-fit: contain; margin: 20px auto 0; }
 .learning-map__position { position: fixed; right: 16px; bottom: var(--shell-sticky-offset); z-index: 10; width: 48px; min-height: 48px; border-radius: 50%; border: 1px solid rgba(0,0,0,.1); background: #fffcf6; color: var(--map-accent); box-shadow: 0 4px 12px rgba(0,0,0,.1); font-weight: 800; }
 .learning-map button:focus-visible, .learning-map a:focus-visible { outline: 3px solid var(--map-accent); outline-offset: 4px; }
 .learning-map__dialog button:focus-visible { outline: 3px solid var(--map-accent); outline-offset: 4px; }
@@ -49,5 +49,9 @@
 .learning-map__button--primary { background: var(--map-accent); color: var(--accent-foreground); border-color: var(--map-pressed); }
 .learning-map__header { border-color: var(--border); }
 @media (prefers-reduced-motion: reduce) { .learning-map *, .learning-map *::before, .learning-map *::after { scroll-behavior: auto !important; transition: none !important; animation: none !important; } }
-.learning-map__goal { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; font-size:.94rem; padding:.5rem 1rem; }
-.learning-map__goal progress { flex:1 1 7rem; min-width:0; max-width:100%; height:.7rem; accent-color:currentColor; }
+.learning-map__goal { display:flex; flex-wrap:wrap; align-items:center; gap:.5rem 1rem; font-size:.94rem; padding:0 1rem; max-width: 22rem; margin:auto; min-height:24px; }
+.learning-map__path:has(> .learning-map__goal) { padding-top:0; }
+.learning-map__path:has(> .learning-map__goal:only-child) { padding-bottom:0; }
+.learning-map__goal progress { flex:1 1 5rem; min-width:0; max-width:100%; height:.45rem; accent-color:var(--map-accent); }
+.learning-map__goal progress::-webkit-progress-bar { background:var(--border); border-radius:1rem; }
+.learning-map__goal progress::-webkit-progress-value { background:var(--map-accent); border-radius:1rem; }

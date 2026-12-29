@@ -183,6 +183,14 @@ export function LearningMap({ profile, onSetup, combined = false }: { combined?:
   });
   const emptyCatalog = catalog.isSuccess && lessons.length === 0;
   const completeCatalog = catalog.isSuccess && lessons.length > 0 && lessons.every((lesson) => lesson.completed);
+  if (combined && overview.isPending && isOnline && !currentData) {
+    return <div className="learning-map" aria-busy="true">
+      <header className="learning-map__header">
+        <div><p className="learning-map__eyebrow">{track === "jlpt-ja" ? "JLPT" : "TOPIK"} · {profile.target_level}</p><h1 className="learning-map__title">{c.title}</h1></div>
+      </header>
+      <p role="status" className="learning-map__goal">{t("study.loading")}</p>
+    </div>;
+  }
   const calloutTitle = action.kind === "resume" ? activeLesson?.title ?? c.activeNoticeTitle : action.kind === "review" ? t("study.dueCount", { count: motivation.data?.due_count ?? 0 }) : emptyCatalog ? c.empty : completeCatalog ? c.complete : currentLesson?.title ?? c.title;
   return <div className={`learning-map learning-map--${track === "jlpt-ja" ? "jlpt" : "topik"}`}>
     <header className="learning-map__header">
@@ -191,10 +199,6 @@ export function LearningMap({ profile, onSetup, combined = false }: { combined?:
     </header>
     {(current.isError || motivation.isError || catalog.isError || start.isError || close.isError) && <div className="learning-map__notice" role="alert"><StudyRequestError error={current.error ?? motivation.error ?? catalog.error ?? start.error ?? close.error} /><button className="learning-map__button" onClick={() => { void current.refetch(); if (!combined) { void motivation.refetch(); void catalog.refetch(); } }}>{c.retry}</button></div>}
     {withdrawn && <p className="learning-map__notice" role="alert"><button className="learning-map__button" disabled={close.isPending || !isOnline} onClick={() => close.mutate({ expectedScope: scope })}>{c.close}</button></p>}
-    {snapshot && <label className="learning-map__goal">
-      {t("study.map.today", { minutes: Math.floor(snapshot.today_active_ms / 60000), goal: snapshot.profile.daily_minutes })}
-      <progress max={snapshot.profile.daily_minutes} value={Math.min(snapshot.profile.daily_minutes, snapshot.today_active_ms / 60000)} />
-    </label>}
     <article className="learning-map__current-card"><p className="learning-map__eyebrow">{action.kind === "review" ? c.review : c.current}</p><h2>{calloutTitle}</h2>
       {action.kind === "lesson" && focus?.lesson_id === action.lessonId && <p>{t("study.map.reason", focus)}</p>}
       {action.kind === "resume" && !!currentData?.steps.length && <p>{c.done} · {currentData.steps.filter(step => step.submitted).length} / {currentData.steps.length}</p>}
@@ -206,6 +210,10 @@ export function LearningMap({ profile, onSetup, combined = false }: { combined?:
       <img className="learning-map__journey" src="/learning-journey.png" alt="" />
     </article>
     <section className="learning-map__path" aria-label={c.title}>
+      {snapshot && <label className="learning-map__goal">
+        {t("study.map.today", { minutes: Math.floor(snapshot.today_active_ms / 60000), goal: snapshot.profile.daily_minutes })}
+        <progress max={snapshot.profile.daily_minutes} value={Math.min(snapshot.profile.daily_minutes, snapshot.today_active_ms / 60000)} />
+      </label>}
       {grouped.map((group, groupIndex) => <section className="learning-map__group" key={groupIndex} aria-label={`${c.group} ${groupIndex * 5 + 1}`}>
         <svg className="learning-map__trail" viewBox="0 0 160 800" preserveAspectRatio="none" aria-hidden="true" style={groupIndex % 2 ? { scale: '-1 1' } : undefined}><path d="M40 30 C40 115 120 115 120 210 S40 300 40 390 S120 480 120 570 S40 670 40 770" fill="none" stroke="#e7e1d5" strokeWidth="16" strokeLinecap="round" /></svg>
         <p className="learning-map__group-title">{c.group} {groupIndex * 5 + 1}–{groupIndex * 5 + group.length}</p>
