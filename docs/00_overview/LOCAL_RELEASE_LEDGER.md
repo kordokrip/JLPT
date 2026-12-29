@@ -1,5 +1,12 @@
 # 로컬 형상관리·릴리스 원장
 
+## 2026-12-30 — v1.1.0 학습 진입·기록 조회
+
+- [후보 검사와 성능 측정](UPGRADE_V1_1_0.md). 소스 `927888ddb74bfcebf104fc8b6d8524cca6d7c184` 일반 push 후 Worker `e4917e63-a5cc-4aaa-8ae3-e3a682ac7436` 100%, Pages main `5ba72e56-578f-42df-b596-d6e8a87eace9`로 전환. 양쪽 SHA 일치.
+- 점검 도구의 구버전 모듈 핀, 차단 응답 불일치, 전환 직후 상태 혼재로 중지한 01–04 증적 보존. 활성 버전 파일 재확인·전파 대기·양쪽 쓰기 차단 확인 후 05에서 60초 스냅샷 일치, 0033 백업·격리 복원 77표 원본 행 일치·FK 0. 점검 해제와 큐 2개 복구 확인. 운영 migration·재시드 없음.
+- predeploy 통과. 초기 기본 주소 HTML과 첫 HTTP 검사 AudioQa 파일 불일치, 문서 ID 불일치 8개 기록 보존. 전파 후 HTTP 188/188, 문서 동기화 후 원격 59통과·2경고·실패0, canonical 392/392, Worker 7/7, 인증 프록시 3/3, postdeploy 통과. 실제 청취는 Preview 증적이다.
+- 복귀 순서: 직전 Worker `bdeec858-143b-456b-8fe2-c8ea1e40d055` → Pages `df4bb452-b588-4f57-ba4f-630378d43529`. 손상 확인 없이 D1 복원 금지. 보호 증적: `.artifacts/operations/v110-vjUi7M/`.
+
 ## 2026-10-26 — 보안·찾아보기 Production 배포 완료
 
 `8d57e1b4f177769dd0c0bf2579aa02f9584599d5`를 `feature/topik-product-expansion`에 일반 push하고, clean 별도 worktree에서 Worker **`bdeec858-143b-456b-8fe2-c8ea1e40d055`**와 Pages **`df4bb452-b588-4f57-ba4f-630378d43529`**에 배포했다. canonical https://nihongo-n3.pages.dev, Pages Production branch `main`.

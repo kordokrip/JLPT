@@ -1,5 +1,13 @@
 # v1.1.0 · 학습 진입과 기록 조회 개선
 
+## 2026-12-30 · Production 배포 완료
+
+- 최초 31d16ee: 브라우저 305 통과·4 실패·30 제외. TOPIK 진행 표시가 주 행동을 밀었고 390px 기록 CLS 0.344를 재현했다. 기존 이미지·허용치를 유지하고 진행 표시를 카드 아래로 옮겼다. 요약/기록 공간과 지도 이미지 높이를 확보했다.
+- 927888d: 분리 checkout의 과거 TOPIK 검수 파일 누락을 원본 4개로 보완한 뒤 verify:ci 전체 성공(45+308+288+293), fresh D1·발음 provenance 통과. Chromium/WebKit 및 모바일 309 통과·30 정책 제외·실패 0. 경로 감사 320/390/768/1440/2560px, 양 테마. TOPIK 일부 로컬 조회는 fixture.
+- 로컬 Chromium 빌드, 서비스워커 제외, 합성 N3, 390/1440px 오늘·기록·복습·어휘 퀴즈: paint.log 기준 LCP 44–136ms, CLS 최대 0.00021, 390px 기록 0.000034. 계정 패널 클릭 40회 후 두 번째 프레임 11–16ms. 운영 p75 INP나 실제 기기 통계가 아니다.
+- Preview Worker 3ddede3a-b267-4cb7-b03a-ac0f5e575ca1, Pages b6dbf355-9d49-466e-9513-22427c65fdae. 초기 Pages auth/config 간헐 404 이후 고정/별칭 각각 4회 200·후보 SHA 일치, 두 QA 계정 양 엔진 51개 검사 통과. 실제 Chrome 159 양언어 각각 종료, R2/legacy 요청 0, 사용자 양언어 청취 확인. 가족 직접 동선 관찰과 자동 검사는 별개다.
+- 증적: .artifacts/operations/v110-vjUi7M/ 아래 verified-ci.log, final-browser.log, paint.log, chrome.log, preview-qa-v5-result.json. 운영 백업·복원, 소스 push, production-predeploy 및 postdeploy 통과. [릴리스 원장](LOCAL_RELEASE_LEDGER.md)에 복귀 대상과 검증 범위를 기록했다. 아래는 이전 개발 단계 기록이다.
+
 2026-12-29 · 로컬 개발 후보. 운영 버전·배포 증적은 [현재 상태](CURRENT_STATE.md)를 따른다.
 
 ## 화면과 데이터 계약

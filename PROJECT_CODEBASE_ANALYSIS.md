@@ -1,12 +1,12 @@
 # JLPT · TOPIK 코드·DB·API 지도
 
-갱신: 2026-10-26. 개인·가족용 모노레포로 분리된 마이크로서비스/새 운영 플랫폼을 추가할 필요는 없다. 인증·계정 격리·오프라인/재전송·채점·출판 원자성은 작은 앱에서도 높은 위험이다.
+갱신: 2026-12-30. 개인·가족용 모노레포로 분리된 마이크로서비스/새 운영 플랫폼을 추가할 필요는 없다. 인증·계정 격리·오프라인/재전송·채점·출판 원자성은 작은 앱에서도 높은 위험이다.
 
 ## 마지막 완료 배포 기준
 
-로컬의 learning/overview, insights 페이지네이션 및 캐시 정책 변경은 [v1.1.0 후보](docs/00_overview/UPGRADE_V1_1_0.md)를 참조한다. 아래는 운영 기준이다.
+운영의 learning/overview, insights 페이지네이션 및 캐시 정책 변경은 [v1.1.0 운영 반영](docs/00_overview/UPGRADE_V1_1_0.md)를 참조한다. 아래는 운영 기준이다.
 
-D1 `0000–0033`/77표. Worker `bdeec858-143b-456b-8fe2-c8ea1e40d055`, Pages `https://df4bb452.nihongo-n3.pages.dev`, ID `df4bb452-b588-4f57-ba4f-630378d43529`. Worker/web source 모두 `8d57e1b4f177769dd0c0bf2579aa02f9584599d5`. 콘텐츠 source `3485c6ef8addda3cd3e209730646c296175cf3c9` / manifest `content-v3-d102868e3d43b9b3c1a4`. [현재 상태](docs/00_overview/CURRENT_STATE.md).
+D1 `0000–0033`/77표. Worker `e4917e63-a5cc-4aaa-8ae3-e3a682ac7436`, Pages `https://5ba72e56.nihongo-n3.pages.dev`, ID `5ba72e56-578f-42df-b596-d6e8a87eace9`. Worker/web source 모두 `927888ddb74bfcebf104fc8b6d8524cca6d7c184`. 콘텐츠 source `3485c6ef8addda3cd3e209730646c296175cf3c9` / manifest `content-v3-d102868e3d43b9b3c1a4`. [현재 상태](docs/00_overview/CURRENT_STATE.md).
 
 ## 실행 계층
 

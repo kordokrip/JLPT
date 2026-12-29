@@ -1,8 +1,8 @@
 # 현재 구현 상태
 
-2026-12-29 · [v1.1.0 로컬 후보](UPGRADE_V1_1_0.md): 지도 요약·검수 연결 추천·기록 지연 조회·문자 비교·캐시 경계·manifest 대조. 미배포이며 아래 운영 이력과 구분한다.
+2026-12-30 · [v1.1.0 운영 반영](UPGRADE_V1_1_0.md): 학습 진입·기록 조회 개선. 927888d, Preview b6dbf355, 운영 Pages 5ba72e56.
 
-갱신: 2026-10-26. 상세 이력은 [릴리스 원장](LOCAL_RELEASE_LEDGER.md)과 [통합 UI 기록](UNIFIED_FRONTEND_DESIGN_2026-10-14.md)에 보존한다. 과거 미배포/차단 문구는 현재 상태가 아니다.
+갱신: 2026-12-30. 상세 이력은 [릴리스 원장](LOCAL_RELEASE_LEDGER.md)과 [통합 UI 기록](UNIFIED_FRONTEND_DESIGN_2026-10-14.md)에 보존한다. 과거 미배포/차단 문구는 현재 상태가 아니다.
 
 ## 보안·찾아보기 운영 반영 (2026-10-26)
 
@@ -28,19 +28,19 @@
 - 증적: `.artifacts/operations/resume-modal-release-2026-10-14/`. Pages 복귀 대상은 직전 `4d0589d0`이며 UI 복귀에 D1 백업을 복원하지 않는다.
 - 최종 운영 상태51통과/2경고/0실패, 운영 Worker smoke7/7 및 postdeploy gate 통과. 경고는 보존한 문서·설정 작업 트리와 기존 manifest 차이다. 배포 코드 push 완료와 아직 커밋하지 않은 문서·모델 설정 변경을 구분한다.
 
-Production은 `df4bb452-b588-4f57-ba4f-630378d43529`이다. 위 2026-10-14/25 절은 과거 기록이며 아래는 2026-10-26 보안 Worker·Pages 배포 후 원격 재조회 값이다.
+Production은 `5ba72e56-578f-42df-b596-d6e8a87eace9`이다. 아래는 2026-12-30 배포 후 원격 재조회 값이다.
 
 | 항목 | 값 |
 | --- | --- |
 | D1 migration | `0000–0033` |
-| Worker | `bdeec858-143b-456b-8fe2-c8ea1e40d055` (maintenance off) |
-| Pages | `https://df4bb452.nihongo-n3.pages.dev` (canonical `https://nihongo-n3.pages.dev`) |
-| web source SHA | `8d57e1b4f177769dd0c0bf2579aa02f9584599d5` |
-| Worker release SHA | `8d57e1b4f177769dd0c0bf2579aa02f9584599d5` |
+| Worker | `e4917e63-a5cc-4aaa-8ae3-e3a682ac7436` (maintenance off) |
+| Pages | `https://5ba72e56.nihongo-n3.pages.dev` (canonical `https://nihongo-n3.pages.dev`) |
+| web source SHA | `927888ddb74bfcebf104fc8b6d8524cca6d7c184` |
+| Worker release SHA | `927888ddb74bfcebf104fc8b6d8524cca6d7c184` |
 | content source SHA | `3485c6ef8addda3cd3e209730646c296175cf3c9` |
 | manifest | `content-v3-d102868e3d43b9b3c1a4` |
 
-D1 일반 테이블77개. Pages Production branch는 `main`, Git 작업 branch는 `feature/topik-product-expansion`. 배포 source `8d57e1b` push 완료, 후속 문서는 별도 커밋으로 동기화한다. 점검 off·queue2개 원상 복원·학습 저장 활성 상태다. 콘텐츠·schema·FSRS/XP·음성 코어는 유지했다.
+D1 일반 테이블77개. Pages Production branch는 `main`, Git 작업 branch는 `feature/topik-product-expansion`. 배포 source `927888d` push 완료, 후속 문서는 별도 커밋으로 동기화한다. 점검 off·queue2개 원상 복원·학습 저장 활성 상태다. 콘텐츠·schema·FSRS/XP·음성 코어는 유지했다.
 
 ## 구현된 제품
 
