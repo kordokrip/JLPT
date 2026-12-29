@@ -25,6 +25,13 @@ function Fixture({ save = vi.fn() }: { save?: (ok: boolean) => void }) {
     }} />;
 }
 afterEach(cleanup);
+it('compares the actual mistaken letter only after an answer', async () => {
+  await mount();
+  fireEvent.click(screen.getByRole('button', {name:'구별하기'}));
+  expect(screen.queryByText('내 선택')).toBeNull();
+  fireEvent.click(screen.getByRole('button', {name:'o'}));
+  expect(screen.getByText('내 선택').parentElement).toHaveTextContent('お');
+});
 async function mount(save = vi.fn(), language = 'ko') {
   await i18n.changeLanguage(language);
   return { save, ...render(<I18nextProvider i18n={i18n}><Fixture save={save} /></I18nextProvider>) };

@@ -7,6 +7,7 @@ import { mockTopikReadApis, registerTopikUser } from "./topik-helper";
 const isExternalDeployment = Boolean(process.env.E2E_BASE_URL);
 
 const PHASES = [
+  { name: "320-light", width: 320, height: 720, dark: false },
   { name: "390-light", width: 390, height: 844, dark: false },
   { name: "768-dark", width: 768, height: 1024, dark: true },
   { name: "1440-light", width: 1440, height: 960, dark: false },
@@ -207,7 +208,7 @@ test.describe("detail responsive route audit (local isolated only)", () => {
     "auth-helper and TOPIK fixtures are local-isolated only; remote targets are forbidden",
   );
 
-  test("public routes: every 390/768/1440/2560 width in light and dark", async ({
+  test("public routes: every 320/390/768/1440/2560 width in light and dark", async ({
     page,
   }) => {
     test.setTimeout(90_000);

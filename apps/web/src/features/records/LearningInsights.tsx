@@ -1,6 +1,6 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { useDataScope } from "../../hooks/useDataScope";
 import { useSettingsStore } from "../../stores/settings-store";
@@ -8,6 +8,7 @@ import {
   accuracyLabel,
   getLearningInsights,
   recordsCopy,
+  recordsDisclosureCopy,
   recordsLanguage,
   type AnnualInsights,
   type DayInsights,
@@ -15,17 +16,42 @@ import {
 } from "../../lib/learning-insights";
 import { studyButton } from "../study/StudyComponents";
 
+const LESSON_PAGE_SIZE = 20;
+
 export function LearningInsights({ today }: { today: string }) {
   const scope = useDataScope(),
     track = useSettingsStore((s) => s.learningTrack);
   // Remount selection on account/track change, not just query data.
   return (
-    <ScopedInsights
+    <InsightsDisclosure
       key={scope + today}
       scope={scope}
       track={track}
       today={today}
     />
+  );
+}
+function InsightsDisclosure(props: { scope: string; track: string; today: string }) {
+  const { i18n } = useTranslation();
+  const copy = recordsCopy[recordsLanguage(i18n.language)];
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  const id = useId();
+  return (
+    <section className="space-y-4" aria-label={copy.annual}>
+      <button
+        type="button"
+        className={studyButton}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => { setOpen(!open); setOpened(true); }}
+      >
+        {copy.annual}
+      </button>
+      <div id={id} hidden={!open}>
+        {opened && <ScopedInsights {...props} />}
+      </div>
+    </section>
   );
 }
 function ScopedInsights({
@@ -43,19 +69,24 @@ function ScopedInsights({
   const currentYear = Number(today.slice(0, 4));
   const [year, setYear] = useState(currentYear),
     [month, setMonth] = useState(Number(today.slice(5, 7))),
-    [date, setDate] = useState(today);
-  const annual = useQuery({
+    [date, setDate] = useState<string | null>(null);
+  const annual = useInfiniteQuery({
     queryKey: ["learning-insights", scope, track, year],
-    queryFn: () => getLearningInsights<AnnualInsights>(scope, track, { year }),
+    queryFn: ({ pageParam }) => getLearningInsights<AnnualInsights>(scope, track, { year }, { limit: LESSON_PAGE_SIZE, cursor: pageParam }),
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.completed_lessons_next_cursor ?? undefined,
     retry: 1,
   });
-  const detail = useQuery({
+  const detail = useInfiniteQuery({
     queryKey: ["learning-insights-day", scope, track, date],
-    queryFn: () => getLearningInsights<DayInsights>(scope, track, { date }),
+    queryFn: ({ pageParam }) => getLearningInsights<DayInsights>(scope, track, { date: date! }, { limit: LESSON_PAGE_SIZE, cursor: pageParam }),
+    enabled: date !== null,
+    initialPageParam: null as string | null,
+    getNextPageParam: (last) => last.completed_lessons_next_cursor ?? undefined,
     retry: 1,
   });
-  const data = annual.data,
-    day = detail.data?.day;
+  const data = annual.data?.pages[0],
+    day = detail.data?.pages[0]?.day;
   const monthName = (n: number) =>
     new Intl.DateTimeFormat(language, {
       month: "short",
@@ -64,7 +95,7 @@ function ScopedInsights({
   const setPeriod = (y: number, m: number) => {
     setYear(y);
     setMonth(m);
-    setDate(`${y}-${String(m).padStart(2, "0")}-01`);
+    setDate(null);
   };
   const monthDays =
     data?.days.filter((d) => Number(d.date.slice(5, 7)) === month) ?? [];
@@ -72,7 +103,7 @@ function ScopedInsights({
   const yearPad = new Date(Date.UTC(year, 0, 1)).getUTCDay();
   const maxMonth = year === currentYear ? Number(today.slice(5, 7)) : 12;
   return (
-    <section className="min-w-0 space-y-5" aria-label={copy.annual}>
+    <div className="min-w-0 space-y-5">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <p className="text-xs uppercase tracking-[0.16em] text-[var(--text-secondary)]">
@@ -101,7 +132,7 @@ function ScopedInsights({
         </label>
       </div>
       <p className="text-sm text-[var(--text-secondary)]">{copy.authority}</p>
-      {annual.isError ? (
+      {!data && annual.isError ? (
         <div role="alert">
           <p>{copy.unavailable}</p>
           <button className={studyButton} onClick={() => void annual.refetch()}>
@@ -272,8 +303,10 @@ function ScopedInsights({
               aria-label={copy.selected}
               aria-live="polite"
             >
-              <h3 className="font-semibold">{date}</h3>
-              {detail.isError ? (
+              <h3 className="font-semibold">{date ?? copy.selected}</h3>
+              {date === null ? (
+                <p>{recordsDisclosureCopy[language].pickDate}</p>
+              ) : !day && detail.isError ? (
                 <>
                   <p role="alert">{copy.unavailable}</p>
                   <button
@@ -336,36 +369,53 @@ function ScopedInsights({
               )}
             </section>
           </div>
-          {!!detail.data?.completed_lessons.length && (
+          {date && !!detail.data?.pages[0]?.completed_lessons.length && (
             <LessonHistory
-              lessons={detail.data.completed_lessons}
+              pages={detail.data.pages}
               language={language}
-              truncated={detail.data.completed_lessons_truncated}
               date={date}
+              hasMore={detail.hasNextPage}
+              loadingMore={detail.isFetchingNextPage}
+              loadFailed={detail.isFetchNextPageError}
+              onLoadMore={() => void detail.fetchNextPage({ cancelRefetch: false })}
             />
           )}
           <LessonHistory
-            lessons={data.completed_lessons}
+            pages={annual.data!.pages}
             language={language}
-            truncated={data.completed_lessons_truncated}
+            hasMore={annual.hasNextPage}
+            loadingMore={annual.isFetchingNextPage}
+            loadFailed={annual.isFetchNextPageError}
+            onLoadMore={() => void annual.fetchNextPage({ cancelRefetch: false })}
           />
         </>
       )}
-    </section>
+    </div>
   );
 }
 function LessonHistory({
-  lessons,
+  pages,
   language,
-  truncated,
   date,
+  hasMore,
+  loadingMore,
+  loadFailed,
+  onLoadMore,
 }: {
-  lessons: CompletedLesson[];
+  pages: { completed_lessons: CompletedLesson[]; completed_lessons_truncated: boolean; completed_lessons_next_cursor?: string | null }[];
   language: "ko" | "ja" | "en";
-  truncated: boolean;
   date?: string;
+  hasMore: boolean;
+  loadingMore: boolean;
+  loadFailed: boolean;
+  onLoadMore: () => void;
 }) {
   const copy = recordsCopy[language];
+  const paging = recordsDisclosureCopy[language];
+  const listId = useId();
+  const lessons = [...new Map(pages.flatMap((page) => page.completed_lessons.map((lesson) => [lesson.session_id, lesson] as const))).values()];
+  const offeredLoadMore = hasMore || pages.length > 1;
+  const legacyTruncation = pages[0]?.completed_lessons_truncated && pages[0].completed_lessons_next_cursor === undefined;
   return (
     <section className="space-y-3">
       <h3 className="font-semibold">
@@ -375,7 +425,7 @@ function LessonHistory({
       {lessons.length === 0 ? (
         <p className="text-sm text-[var(--text-secondary)]">{copy.noLessons}</p>
       ) : (
-        <ul className="grid gap-3 sm:grid-cols-2">
+        <ul id={listId} className="grid gap-3 sm:grid-cols-2">
           {lessons.map((l) => (
             <li key={l.session_id} className="surface-panel rounded-2xl p-4">
               <p className="text-xs text-[var(--text-secondary)]">
@@ -390,10 +440,27 @@ function LessonHistory({
           ))}
         </ul>
       )}
-      {truncated && (
+      {legacyTruncation && (
         <p role="status" className="text-sm">
           {copy.truncated}
         </p>
+      )}
+      {offeredLoadMore && (
+        <>
+          <button
+            type="button"
+            className={studyButton}
+            aria-controls={listId}
+            aria-disabled={loadingMore || !hasMore}
+            onClick={() => { if (hasMore && !loadingMore) onLoadMore(); }}
+          >
+            {paging.loadMore}
+          </button>
+          <p role="status" className="text-sm">
+            {loadingMore ? paging.loadingMore : !hasMore ? paging.allLoaded : ''}
+          </p>
+          {loadFailed && <p role="alert">{paging.loadMoreError}</p>}
+        </>
       )}
     </section>
   );

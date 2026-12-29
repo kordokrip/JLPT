@@ -29,7 +29,16 @@ async function value<T>(
     });
   return response.data;
 }
+export type LearningOverview = {
+  profile: LearningProfile;
+  current: StudySession | null;
+  catalog: LearningLessonCatalog;
+  motivation: LearningMotivation;
+  today_active_ms: number;
+  focus: { lesson_id: string; attempts: number; misses: number } | null;
+};
 export const learningApi = {
+  overview: () => value(api.get<LearningOverview>(scopedPath("/learning/overview"))),
   profile: () =>
     value(api.get<LearningProfile>(scopedPath("/learning/profile"))),
   saveProfile: (

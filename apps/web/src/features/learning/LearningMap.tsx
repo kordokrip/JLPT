@@ -15,11 +15,7 @@ import { StudyRequestError } from "../study/StudyRequestError";
 import { clearIntentRequest, lessonStartRequestKey, matchesExpectedScope, requestIdForIntent, selectLearningMapAction } from "./LearningMap.helpers";
 import "./LearningMap.css";
 
-function copy(language: string) {
-  if (language.startsWith("ja")) return { title: "学習マップ", done: "完了", current: "現在地", available: "選べます", resume: "続きから学習", review: "復習する", next: "次のレッスンを始める", unavailable: "学習状況を確認中です。接続後にもう一度お試しください。", empty: "このレベルで公開中のレッスンはまだありません。", complete: "公開中のレッスンをすべて完了しました。", activeNoticeTitle: "進行中の学習", activeNotice: "進行中の学習があります。別のレッスンを選ぶ前に、続きから学習するか確認してください。", later: "あとで", free: "自由練習", routine: "20分の学習を始める", setup: "目標を設定", position: "現在地へ", group: "レッスン", retry: "再試行", close: "セッションを閉じる" };
-  if (language.startsWith("ko")) return { title: "학습 지도", done: "완료", current: "현재 위치", available: "선택 가능", resume: "이어서 공부", review: "복습하기", next: "다음 레슨 시작", unavailable: "학습 상태를 확인하고 있어요. 연결 후 다시 시도해 주세요.", empty: "이 급수에 공개된 레슨이 아직 없어요.", complete: "공개된 레슨을 모두 마쳤어요.", activeNoticeTitle: "진행 중인 학습", activeNotice: "진행 중인 학습이 있어요. 다른 레슨을 시작하기 전에 이어서 공부할지 확인해 주세요.", later: "나중에", free: "자유 연습", routine: "20분 공부 시작", setup: "목표 설정", position: "현재 위치로", group: "레슨", retry: "다시 시도", close: "세션 닫기" };
-  return { title: "Learning map", done: "Completed", current: "Current", available: "Available", resume: "Resume learning", review: "Review now", next: "Start next lesson", unavailable: "We are checking your learning status. Reconnect and try again.", empty: "There are no published lessons for this level yet.", complete: "You completed all published lessons.", activeNoticeTitle: "Learning in progress", activeNotice: "You have a session in progress. Confirm whether you want to continue it before starting another lesson.", later: "Not now", free: "Free practice", routine: "Start 20-minute routine", setup: "Set goals", position: "Go to current", group: "Lessons", retry: "Retry", close: "Close session" };
-}
+import type { studyKo } from "../../i18n/study";
 
 const dismissedNotices = new Set<string>();
 const noticeKey = (scope: string, sessionId: string) => `learning-map:active-session-dismissed:${scope}:${sessionId}`;
@@ -35,13 +31,13 @@ function queryState(query: { isPending: boolean; isError: boolean }) {
   return query.isPending ? "pending" as const : query.isError ? "error" as const : "success" as const;
 }
 
-export function LearningMap({ profile, onSetup }: { profile: LearningProfile; onSetup: () => void }) {
+export function LearningMap({ profile, onSetup, combined = false }: { combined?: boolean; profile: LearningProfile; onSetup: () => void }) {
   const { i18n, t } = useTranslation();
   const navigate = useNavigate();
   const scope = useDataScope();
   const track = useSettingsStore((state) => state.learningTrack);
   const isOnline = useUiStore((state) => state.isOnline) && navigator.onLine;
-  const c = copy(i18n.language);
+  const c = t("study.map", { returnObjects: true }) as typeof studyKo.map;
   const currentAnchor = useRef<HTMLDivElement>(null);
   const mounted = useRef(true);
   const dialog = useRef<HTMLDivElement>(null);
@@ -51,15 +47,34 @@ export function LearningMap({ profile, onSetup }: { profile: LearningProfile; on
   const scopeIsCurrent = () => scope === localUserIdFor(useAuthStore.getState().user?.id, useSettingsStore.getState().learningTrack);
   const scopedQuery = <T,>(query: () => Promise<T>) => async () => {
     if (!scopeIsCurrent()) throw new Error("Learning scope changed before request");
-    return query();
+    const result = await query();
+    if (!scopeIsCurrent()) throw new Error("Learning scope changed during request");
+    return result;
   };
-  const current = useQuery({ queryKey: ["study-current", scope], queryFn: scopedQuery(learningApi.current), retry: 1 });
-  const motivation = useQuery({ queryKey: ["learning-motivation", scope, profile.target_level], queryFn: scopedQuery(learningApi.motivation), retry: 1 });
-  const catalog = useQuery({
+  const overview = useQuery({
+    queryKey: ["learning-overview", scope, profile.target_level, profile.instruction_language, profile.timezone],
+    enabled: combined, retry: 1, gcTime: 0,
+    queryFn: scopedQuery(async () => {
+      const data = await learningApi.overview();
+      if (data.profile.learning_track !== track || data.catalog.level !== profile.target_level)
+        throw new Error("Learning goal changed");
+      return data;
+    }),
+  });
+  const singleCurrent = useQuery({ enabled: !combined, queryKey: ["study-current", scope], queryFn: scopedQuery(learningApi.current), retry: 1 });
+  const singleMotivation = useQuery({ enabled: !combined, queryKey: ["learning-motivation", scope, profile.target_level], queryFn: scopedQuery(learningApi.motivation), retry: 1 });
+  const singleCatalog = useQuery({
     queryKey: ["learning-lessons", scope, profile.target_level, profile.instruction_language],
     queryFn: scopedQuery(() => learningApi.lessons(profile.target_level)),
-    enabled: Boolean(profile.target_level), retry: 1,
+    enabled: !combined && Boolean(profile.target_level), retry: 1,
   });
+  const snapshot = combined && overview.isSuccess ? overview.data : undefined;
+  const focus = snapshot?.focus;
+  const current = combined ? { ...overview, data: snapshot?.current } : singleCurrent;
+  const motivation = combined ? { ...overview, data: snapshot?.motivation } : singleMotivation;
+  const catalog = combined ? { ...overview, data: snapshot && {
+    ...snapshot.catalog, next_lesson_id: focus?.lesson_id ?? snapshot.catalog.next_lesson_id,
+  } } : singleCatalog;
   // 강성호 2026-10-13: 기존 오프라인 재개를 보존하되 다른 트랙·철회 응답을 캐시로 덮지 않는다.
   const savedCurrent = !isOnline && !current.isError ? readStudyLocal<StudySession>(scope, "current") : null;
   const savedSession = savedCurrent?.id ? readStudyLocal<StudySession>(scope, "session:" + savedCurrent.id) : null;
@@ -168,18 +183,24 @@ export function LearningMap({ profile, onSetup }: { profile: LearningProfile; on
   });
   const emptyCatalog = catalog.isSuccess && lessons.length === 0;
   const completeCatalog = catalog.isSuccess && lessons.length > 0 && lessons.every((lesson) => lesson.completed);
-  const calloutTitle = action.kind === "resume" ? activeLesson?.title ?? c.resume : action.kind === "review" ? t("study.dueCount", { count: motivation.data?.due_count ?? 0 }) : emptyCatalog ? c.empty : completeCatalog ? c.complete : currentLesson?.title ?? c.title;
+  const calloutTitle = action.kind === "resume" ? activeLesson?.title ?? c.activeNoticeTitle : action.kind === "review" ? t("study.dueCount", { count: motivation.data?.due_count ?? 0 }) : emptyCatalog ? c.empty : completeCatalog ? c.complete : currentLesson?.title ?? c.title;
   return <div className={`learning-map learning-map--${track === "jlpt-ja" ? "jlpt" : "topik"}`}>
     <header className="learning-map__header">
       <div><p className="learning-map__eyebrow">{track === "jlpt-ja" ? "JLPT" : "TOPIK"} · {profile.target_level}</p><h1 className="learning-map__title">{c.title}</h1></div>
       {motivation.data && <span className="learning-map__streak"><Flame size={18} aria-hidden="true" /> {motivation.data.streak}{i18n.language.startsWith('ja') ? '日' : i18n.language.startsWith('ko') ? '일' : ' days'}</span>}
     </header>
-    {(current.isError || motivation.isError || catalog.isError || start.isError || close.isError) && <div className="learning-map__notice" role="alert"><StudyRequestError error={current.error ?? motivation.error ?? catalog.error ?? start.error ?? close.error} /><button className="learning-map__button" onClick={() => { void current.refetch(); void motivation.refetch(); void catalog.refetch(); }}>{c.retry}</button></div>}
+    {(current.isError || motivation.isError || catalog.isError || start.isError || close.isError) && <div className="learning-map__notice" role="alert"><StudyRequestError error={current.error ?? motivation.error ?? catalog.error ?? start.error ?? close.error} /><button className="learning-map__button" onClick={() => { void current.refetch(); if (!combined) { void motivation.refetch(); void catalog.refetch(); } }}>{c.retry}</button></div>}
     {withdrawn && <p className="learning-map__notice" role="alert"><button className="learning-map__button" disabled={close.isPending || !isOnline} onClick={() => close.mutate({ expectedScope: scope })}>{c.close}</button></p>}
+    {snapshot && <label className="learning-map__goal">
+      {t("study.map.today", { minutes: Math.floor(snapshot.today_active_ms / 60000), goal: snapshot.profile.daily_minutes })}
+      <progress max={snapshot.profile.daily_minutes} value={Math.min(snapshot.profile.daily_minutes, snapshot.today_active_ms / 60000)} />
+    </label>}
     <article className="learning-map__current-card"><p className="learning-map__eyebrow">{action.kind === "review" ? c.review : c.current}</p><h2>{calloutTitle}</h2>
+      {action.kind === "lesson" && focus?.lesson_id === action.lessonId && <p>{t("study.map.reason", focus)}</p>}
+      {action.kind === "resume" && !!currentData?.steps.length && <p>{c.done} · {currentData.steps.filter(step => step.submitted).length} / {currentData.steps.length}</p>}
       {action.kind === "resume" && <button className="learning-map__button learning-map__button--primary" onClick={() => navigate(`/study/${action.sessionId}`)}>{c.resume}</button>}
       {action.kind === "review" && <Link className="learning-map__button learning-map__button--primary" to={action.to}>{c.review}</Link>}
-      {action.kind === "lesson" && <button className="learning-map__button learning-map__button--primary" disabled={start.isPending} onClick={() => start.mutate({ lessonId: action.lessonId, version: action.version, mode: "quick", expectedScope: scope })}>{c.next}</button>}
+      {action.kind === "lesson" && <button className="learning-map__button learning-map__button--primary" disabled={start.isPending} onClick={() => start.mutate({ lessonId: action.lessonId, version: action.version, mode: "quick", expectedScope: scope })}>{focus ? c.practice : c.next}</button>}
       {action.kind === "unavailable" && (emptyCatalog || completeCatalog) && !blocked && current.data === null && motivation.isSuccess && <button className="learning-map__button learning-map__button--primary" disabled={start.isPending} onClick={() => start.mutate({ mode: "quick", expectedScope: scope })}>{t("study.quickStart")}</button>}
       {action.kind === "unavailable" && !emptyCatalog && !completeCatalog && <p role="status">{c.unavailable}</p>}
       <img className="learning-map__journey" src="/learning-journey.png" alt="" />

@@ -59,6 +59,8 @@ export function parseCurrentState(markdown) {
     workerVersion: value('Worker'),
     pagesUrl,
     pagesSourceSha: value('web source SHA'),
+    contentSourceSha: value('content source SHA'),
+    contentVersion: value('manifest'),
     productionDeployment,
   };
 }
@@ -97,6 +99,95 @@ export function parseR2AbsenceReport(stdout) {
     throw new Error('invalid R2 absence report');
   }
   return parsed;
+}
+
+const MANIFEST_FIELDS = ['contentVersion', 'manifestSha256', 'parserVersion'];
+const SEED_RUN_FIELDS = [...MANIFEST_FIELDS, 'seedRunId', 'generatedAt'];
+const matchesFormat = (value, pattern) => typeof value === 'string' && pattern.test(value);
+
+function hasManifestIdentity(value) {
+  return matchesFormat(value?.contentVersion, /^content-v\d+-[0-9a-f]{20}$/u)
+    && matchesFormat(value?.manifestSha256, /^[0-9a-f]{64}$/u)
+    && matchesFormat(value?.parserVersion, /^content-parser-v\d+$/u);
+}
+
+function hasSeedRunIdentity(value) {
+  return hasManifestIdentity(value)
+    && matchesFormat(value?.seedRunId, /^seed-[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/u)
+    && matchesFormat(value?.generatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u)
+    && !Number.isNaN(Date.parse(value.generatedAt));
+}
+
+function hasVersionDigest(value) {
+  return value.contentVersion.endsWith(`-${value.manifestSha256.slice(0, 20)}`);
+}
+
+export function validateCanonicalReleasePin(pin, current) {
+  if (!hasSeedRunIdentity(pin) || !matchesFormat(pin.sourceSha, /^[0-9a-f]{40}$/u) || !hasVersionDigest(pin)) {
+    return 'immutable canonical release pin is missing or invalid';
+  }
+  if (pin.sourceSha !== current.contentSourceSha || pin.contentVersion !== current.contentVersion) {
+    return 'immutable canonical release pin disagrees with CURRENT_STATE content source or manifest';
+  }
+  return null;
+}
+
+export function parseRemoteCanonicalManifest(response) {
+  const envelope = Array.isArray(response) && response.length === 1 && response[0];
+  if (envelope?.success !== true || !Array.isArray(envelope.results) || envelope.results.length > 1) {
+    throw new Error('invalid canonical manifest query response');
+  }
+  if (envelope.results.length === 0) return null;
+  const row = envelope.results[0];
+  const observation = {
+    contentVersion: row?.content_version,
+    manifestSha256: row?.manifest_sha256,
+    parserVersion: row?.parser_version,
+    seedRunId: row?.run_id,
+    generatedAt: row?.generated_at,
+  };
+  if (!hasSeedRunIdentity(observation)) throw new Error('invalid canonical manifest seed-run identity');
+  return observation;
+}
+
+export function compareCanonicalManifest(pin, observation, { remote = false } = {}) {
+  const unavailable = (detail) => ({ outcome: 'comparison-unavailable', status: remote ? 'fail' : 'warn', detail });
+  if (!pin) return unavailable('no valid immutable canonical release pin');
+  if (remote && observation === null) {
+    return { outcome: 'mismatch', status: 'fail', detail: 'Production canonical seed-run ledger is empty' };
+  }
+  if (!(remote ? hasSeedRunIdentity(observation) : hasManifestIdentity(observation))) {
+    return unavailable(remote ? 'Production canonical seed-run metadata unavailable' : 'could not calculate a local working-tree manifest');
+  }
+  if (!remote && hasVersionDigest(observation) && observation.contentVersion !== pin.contentVersion
+      && observation.manifestSha256 !== pin.manifestSha256) {
+    return {
+      outcome: 'expected-version-difference',
+      status: 'warn',
+      detail: `working tree=${observation.contentVersion}; Production pin=${pin.contentVersion}; this is not a Production D1 result`,
+    };
+  }
+  const changed = (remote ? SEED_RUN_FIELDS : MANIFEST_FIELDS).filter((field) => pin[field] !== observation[field]);
+  if (changed.length > 0) {
+    return { outcome: 'mismatch', status: 'fail', detail: `expected ${pin.contentVersion}; observed ${observation.contentVersion}; differs in ${changed.join(', ')}` };
+  }
+  return {
+    outcome: 'match',
+    status: 'pass',
+    detail: `${remote ? 'latest Production seed-run identity' : 'working-tree manifest identity'} matches immutable ${pin.contentVersion} (${pin.sourceSha.slice(0, 12)})`,
+  };
+}
+
+function computeWorkingTreeManifest() {
+  // Plan generation reads source files but neither writes artifacts nor invokes the D1 seed CLI.
+  const result = command(process.execPath, ['--import=tsx', '--input-type=module', '-e',
+    'import { buildContentSeedPlan } from "./src/seed/content-manifest.ts"; const { contentVersion, parserVersion, manifestSha256 } = buildContentSeedPlan().manifest; console.log(JSON.stringify({ contentVersion, parserVersion, manifestSha256 }));',
+  ], path.join(root, 'packages/db'));
+  try {
+    return parseJsonOutput(result, 'working-tree manifest calculation');
+  } catch {
+    return undefined;
+  }
 }
 
 export function validateMigrationLedgerResponse(row, migration) {
@@ -207,17 +298,18 @@ async function localChecks() {
     }
   }
 
-  const errorLedger = docs.get('docs/00_overview/ERROR_LEDGER.md') ?? '';
-  addCheck(
-    checks,
-    'db:manifest-drift',
-    errorLedger.includes('INC-DATA-024') ? 'warn' : 'fail',
-    errorLedger.includes('INC-DATA-024')
-      ? 'known HEAD-vs-release manifest drift; use immutable release-source verification'
-      : 'INC-DATA-024 is not documented',
-  );
+  let releasePin;
+  try {
+    releasePin = JSON.parse(await readFile(path.join(root, 'scripts/project-ops-status-release.json'), 'utf8'));
+  } catch {
+    // The check below reports a missing or unreadable pin without substituting another manifest.
+  }
+  const pinError = validateCanonicalReleasePin(releasePin, current);
+  addCheck(checks, 'db:release-manifest-pin', pinError ? 'fail' : 'pass', pinError ?? 'immutable canonical seed-run identity agrees with CURRENT_STATE');
+  if (pinError) releasePin = undefined;
+  checks.push({ id: 'db:manifest-drift', ...compareCanonicalManifest(releasePin, releasePin && computeWorkingTreeManifest()) });
 
-  return { checks, current, branch, head };
+  return { checks, current, branch, head, releasePin };
 }
 
 function parseJsonOutput(result, label) {
@@ -274,6 +366,22 @@ async function remoteChecks(context) {
   } catch (error) {
     addCheck(checks, 'remote:d1-migrations', 'fail', error instanceof Error ? error.message : String(error));
   }
+
+  let productionManifest;
+  if (context.releasePin) {
+    try {
+      productionManifest = parseRemoteCanonicalManifest(parseJsonOutput(
+        command('pnpm', [
+          'exec', 'wrangler', 'd1', 'execute', 'DB', '--remote', '--config', 'apps/api/wrangler.toml', '--json', '--command',
+          'SELECT content_version, parser_version, manifest_sha256, run_id, generated_at FROM content_seed_runs ORDER BY applied_at DESC, id DESC LIMIT 1',
+        ]),
+        'Production canonical seed-run metadata',
+      ));
+    } catch {
+      // An unsuccessful read is not a mismatch and cannot pass a remote status report.
+    }
+  }
+  checks.push({ id: 'remote:d1-canonical-manifest', ...compareCanonicalManifest(context.releasePin, productionManifest, { remote: true }) });
 
   for (const [id, url, expected] of [
     ['remote:pages-root', 'https://nihongo-n3.pages.dev/', 200],

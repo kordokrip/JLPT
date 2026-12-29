@@ -15,7 +15,7 @@
 | 세부 페이지 반응형·문자 연습 개선 | [2026-10-25 출시 UI 감사](00_overview/DETAIL_UI_AUDIT_2026-10-25.md) |
 | 공개 600문항·220레슨 출판 | [콘텐츠 릴리스](00_overview/LEARNING_COHORT_RELEASE_2026-10-13.md) |
 | 콘텐츠 수·출처·검수 | [감사](00_overview/CONTENT_AUDIT.md), [원본 지도](00_overview/00_source_map.md), [품질 계약](00_overview/QUESTION_BANK_QUALITY_PIPELINE.md), [출처](ATTRIBUTIONS.md) |
-| 다음 개발 | [로드맵](ROADMAP.md) |
+| 다음 개발 | [v1.1.0 후보](00_overview/UPGRADE_V1_1_0.md) · [로드맵](ROADMAP.md) |
 | 구조·파일 찾기 | [코드 분석](../PROJECT_CODEBASE_ANALYSIS.md), [폴더 역할](00_overview/PROJECT_INVENTORY.md), [자동 파일 지도](00_overview/PROJECT_FILE_CATALOG.md) |
 | 문서·폴더 정리와 설정 검증 | [유지보수 기록·2026-10-25 후속](00_overview/REPOSITORY_MAINTENANCE_2026-10-14.md) |
 

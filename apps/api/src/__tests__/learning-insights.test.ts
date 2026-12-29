@@ -1,7 +1,7 @@
 import { beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import { env as workerEnv } from 'cloudflare:test';
 import type { AppEnv } from '../types.js';
-import { aggregateInsightDays, insightDateStart, learningInsights, hasAuthoritativeStudyOnDate, validInsightDate, validInsightYear } from '../lib/learning-insights.js';
+import { aggregateInsightDays, decodeLessonCursor, insightDateStart, learningInsights, hasAuthoritativeStudyOnDate, validInsightDate, validInsightYear } from '../lib/learning-insights.js';
 import { learningStreak } from '../lib/motivation.js';
 import { learningInsightsOA } from '../routes/learning-insights.js';
 
@@ -103,6 +103,31 @@ describe('learning insights authority', () => {
     const result = await learningInsights(env.DB, 'a', 'jlpt-ja', { date: '2026-10-14' }, now);
     expect(result.completed_lessons).toHaveLength(200);
     expect(result.completed_lessons_truncated).toBe(true);
+    expect(result).not.toHaveProperty('completed_lessons_next_cursor');
+  });
+  it.each([{ date: '2026-10-14' }, { year: 2026 }])('paginates deterministically by completion time and ID for %j', async range => {
+    await insert("INSERT INTO learning_lessons VALUES ('l','v','jlpt-ja','한','日','EN'),('l','v','topik-ko','한','日','EN')");
+    await env.DB.batch([
+      ...['b', 'a', 'c', 'd', 'e'].map((id, i) => env.DB.prepare("INSERT INTO study_sessions VALUES (?,'a','jlpt-ja','N3','completed','l','v',?)").bind(id, i < 3 ? time : time - 1)),
+      env.DB.prepare("INSERT INTO study_sessions VALUES ('ab','other','jlpt-ja','N3','completed','l','v',?),('ac','a','topik-ko','3','completed','l','v',?),('future','a','jlpt-ja','N3','completed','l','v',?)").bind(time, time, now + 1),
+    ]);
+    await insert("INSERT INTO study_steps VALUES ('a','r',?,'practice',1),('d','r',?,'practice',0)", time, time - 1);
+    const legacy = await learningInsights(env.DB, 'a', 'jlpt-ja', range, now);
+    const first = await learningInsights(env.DB, 'a', 'jlpt-ja', range, now, { limit: 2 });
+    expect(first.completed_lessons.map(item => item.session_id)).toEqual(['a', 'b']);
+    expect(first.completed_lessons[0]).toMatchObject({ answers: 1, correct: 1 });
+    expect(first.completed_lessons_truncated).toBe(true);
+    const next = decodeLessonCursor(first.completed_lessons_next_cursor!);
+    expect(next).toEqual({ completedAt: time, sessionId: 'b' });
+    const second = await learningInsights(env.DB, 'a', 'jlpt-ja', range, now, { limit: 2, cursor: next! });
+    expect(second.completed_lessons.map(item => item.session_id)).toEqual(['c', 'd']);
+    expect(second.completed_lessons[1]).toMatchObject({ answers: 1, correct: 0 });
+    const third = await learningInsights(env.DB, 'a', 'jlpt-ja', range, now, { limit: 2, cursor: decodeLessonCursor(second.completed_lessons_next_cursor!)! });
+    expect(third.completed_lessons.map(item => item.session_id)).toEqual(['e']);
+    expect(third.completed_lessons_next_cursor).toBeNull();
+    expect(third.completed_lessons_truncated).toBe(false);
+    expect([...first.completed_lessons, ...second.completed_lessons, ...third.completed_lessons]).toEqual(legacy.completed_lessons);
+    expect('day' in third ? third.day : third.days).toEqual('day' in legacy ? legacy.day : legacy.days);
   });
   it('requires auth and rejects invalid dates and stale track before querying evidence', async () => {
     expect((await learningInsightsOA.request('/learning/insights?year=2026', {}, { ...env, AUTH_MODE: 'app-session' })).status).toBe(401);
@@ -111,6 +136,17 @@ describe('learning insights authority', () => {
     const valid = await learningInsightsOA.request('/learning/insights?year=2024', {}, { ...env, AUTH_MODE: 'public-owner', ENVIRONMENT: 'test' });
     expect(valid.status).toBe(200);
     expect(valid.headers.get('cache-control')).toBe('private, no-store');
+    expect((await valid.json() as { data: object }).data).not.toHaveProperty('completed_lessons_next_cursor');
+  });
+  it('rejects invalid page parameters and exposes an explicit end only when requested', async () => {
+    const bindings = { ...env, AUTH_MODE: 'public-owner', ENVIRONMENT: 'test' } as const;
+    for (const params of ['lesson_limit=0', 'lesson_limit=101', 'lesson_limit=01', 'lesson_limit=1.5', 'lesson_limit=', 'lesson_limit=1&lesson_cursor=', 'lesson_limit=1&lesson_cursor=invalid', 'lesson_cursor=abc', 'lesson_limit=1&lesson_cursor=' + 'A'.repeat(2049)]) {
+      const response = await learningInsightsOA.request('/learning/insights?year=2024&' + params, {}, bindings);
+      expect(response.status, params.slice(0, 70)).toBe(400);
+    }
+    const response = await learningInsightsOA.request('/learning/insights?year=2024&lesson_limit=20', {}, bindings);
+    expect(response.status).toBe(200);
+    expect((await response.json() as { data: object }).data).toMatchObject({ completed_lessons: [], completed_lessons_truncated: false, completed_lessons_next_cursor: null });
   });
 });
 describe('insights dates', () => {

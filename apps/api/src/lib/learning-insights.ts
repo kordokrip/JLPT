@@ -11,6 +11,28 @@ export type CompletedLesson = {
   title: { ko: string; ja: string; en: string }; level: string;
   completed_at: number; date: string; answers: number; correct: number;
 };
+export const MAX_LESSON_PAGE_SIZE = 100;
+export const MAX_LESSON_CURSOR_LENGTH = 2048;
+type LessonCursor = { completedAt: number; sessionId: string };
+type LessonPage = { limit: number; cursor?: LessonCursor };
+
+function encodeLessonCursor(lesson: CompletedLesson): string {
+  const value = encodeURIComponent(JSON.stringify([lesson.completed_at, lesson.session_id]));
+  return btoa(value).replaceAll('+', '-').replaceAll('/', '_').replace(/=+$/, '');
+}
+
+export function decodeLessonCursor(value: string): LessonCursor | null {
+  if (value.length > MAX_LESSON_CURSOR_LENGTH || !/^[A-Za-z0-9_-]+$/.test(value)) return null;
+  try {
+    const decoded: unknown = JSON.parse(decodeURIComponent(atob(value.replaceAll('-', '+').replaceAll('_', '/'))));
+    if (!Array.isArray(decoded) || decoded.length !== 2) return null;
+    const [completedAt, sessionId] = decoded;
+    if (!Number.isSafeInteger(completedAt) || completedAt < 0 || typeof sessionId !== 'string' || !sessionId.length) return null;
+    return { completedAt, sessionId };
+  } catch {
+    return null;
+  }
+}
 export function validInsightYear(value: string, today: string): boolean {
   return /^\d{4}$/.test(value) && Number(value) >= 2000 && Number(value) <= Number(today.slice(0, 4));
 }
@@ -83,23 +105,34 @@ export async function hasAuthoritativeStudyOnDate(db: DB, user: string, track: '
   const rows = await fetchInsightEvidence(db, user, track, date, end, timezone, now);
   return aggregateInsightDays(rows, timezone, date, end, studyDate(now, timezone))[0]?.studied ?? false;
 }
-export async function learningInsights(db: DB, user: string, track: 'jlpt-ja' | 'topik-ko', range: { year: number } | { date: string }, now = Math.floor(Date.now() / 1000)) {
+export async function learningInsights(db: DB, user: string, track: 'jlpt-ja' | 'topik-ko', range: { year: number } | { date: string }, now = Math.floor(Date.now() / 1000), page?: LessonPage) {
   const timezone = await learningTimezone(db, user, track), today = studyDate(now, timezone);
   const start = 'year' in range ? `${range.year}-01-01` : range.date;
   const end = 'year' in range ? `${range.year + 1}-01-01` : new Date(Date.parse(start + 'T00:00:00Z') + 86400000).toISOString().slice(0, 10);
   const from = insightDateStart(start, timezone), until = Math.min(insightDateStart(end, timezone), now + 1);
+  const limit = page?.limit ?? 200;
+  const cursor = page?.cursor;
   const [rows, lessons] = await Promise.all([
     fetchInsightEvidence(db, user, track, start, end, timezone, now),
-    db.prepare(`SELECT s.id AS session_id,s.lesson_id,s.lesson_version,s.level,s.updated_at AS completed_at,l.title_ko,l.title_ja,l.title_en,
+    db.prepare(`WITH page AS (
+      SELECT s.id,s.lesson_id,s.lesson_version,s.level,s.updated_at,l.title_ko,l.title_ja,l.title_en
+      FROM study_sessions s JOIN learning_lessons l ON l.id=s.lesson_id AND l.version=s.lesson_version AND l.learning_track=s.learning_track
+      WHERE s.user_id=? AND s.learning_track=? AND s.status='completed' AND s.updated_at>=? AND s.updated_at<?
+      ${cursor ? 'AND (s.updated_at<? OR (s.updated_at=? AND s.id>?))' : ''}
+      ORDER BY s.updated_at DESC,s.id LIMIT ?
+    )
+    SELECT s.id AS session_id,s.lesson_id,s.lesson_version,s.level,s.updated_at AS completed_at,s.title_ko,s.title_ja,s.title_en,
       coalesce(sum(CASE WHEN st.request_id IS NOT NULL AND st.phase='practice' AND st.correct IS NOT NULL THEN 1 ELSE 0 END),0) AS answers,
       coalesce(sum(CASE WHEN st.request_id IS NOT NULL AND st.phase='practice' THEN st.correct ELSE 0 END),0) AS correct
-      FROM study_sessions s JOIN learning_lessons l ON l.id=s.lesson_id AND l.version=s.lesson_version AND l.learning_track=s.learning_track
-      LEFT JOIN study_steps st ON st.session_id=s.id WHERE s.user_id=? AND s.learning_track=? AND s.status='completed' AND s.updated_at>=? AND s.updated_at<?
-      GROUP BY s.id ORDER BY s.updated_at DESC,s.id LIMIT 201`).bind(user, track, from, until).all<{ session_id: string; lesson_id: string; lesson_version: string; level: string; completed_at: number; title_ko: string; title_ja: string; title_en: string; answers: number; correct: number }>(),
+      FROM page s LEFT JOIN study_steps st ON st.session_id=s.id
+      GROUP BY s.id ORDER BY s.updated_at DESC,s.id`).bind(user, track, from, until, ...(cursor ? [cursor.completedAt, cursor.completedAt, cursor.sessionId] : []), limit + 1).all<{ session_id: string; lesson_id: string; lesson_version: string; level: string; completed_at: number; title_ko: string; title_ja: string; title_en: string; answers: number; correct: number }>(),
   ]);
   const days = aggregateInsightDays(rows, timezone, start, end, today);
-  const completed_lessons: CompletedLesson[] = (lessons.results ?? []).slice(0, 200).map(l => ({ session_id: l.session_id, lesson_id: l.lesson_id, lesson_version: l.lesson_version, level: l.level, completed_at: l.completed_at, date: studyDate(l.completed_at, timezone), title: { ko: l.title_ko, ja: l.title_ja, en: l.title_en }, answers: l.answers, correct: l.correct }));
-  const common = { learning_track: track, timezone, today, completed_lessons, completed_lessons_truncated: (lessons.results?.length ?? 0) > 200 };
+  const completed_lessons: CompletedLesson[] = (lessons.results ?? []).slice(0, limit).map(l => ({ session_id: l.session_id, lesson_id: l.lesson_id, lesson_version: l.lesson_version, level: l.level, completed_at: l.completed_at, date: studyDate(l.completed_at, timezone), title: { ko: l.title_ko, ja: l.title_ja, en: l.title_en }, answers: l.answers, correct: l.correct }));
+  const truncated = (lessons.results?.length ?? 0) > limit;
+  const last = completed_lessons.at(-1);
+  const common = { learning_track: track, timezone, today, completed_lessons, completed_lessons_truncated: truncated,
+    ...(page && { completed_lessons_next_cursor: truncated && last ? encodeLessonCursor(last) : null }) };
   if ('date' in range) return { ...common, date: range.date, day: days[0]! };
   return { ...common, year: range.year, total_study_days: days.filter(d => d.studied).length,
     months: Array.from({ length: 12 }, (_, i) => ({ month: i + 1, study_days: days.filter(d => Number(d.date.slice(5, 7)) === i + 1 && d.studied).length })), days };

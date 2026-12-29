@@ -4,7 +4,7 @@
  * Service Worker — injectManifest 모드 (vite-plugin-pwa)
  *
  * - Precache: self.__WB_MANIFEST (빌드 시 vite-plugin-pwa가 주입)
- * - Runtime caching: 콘텐츠 API. 발음은 브라우저 합성으로 재생하며 캐시하지 않는다.
+ * - Runtime: API 응답은 공유하지 않는다. 발음은 브라우저 합성으로 재생하며 캐시하지 않는다.
  * - Push 알림: 아침/저녁 복습 알림
  * - notificationclick: 알림 클릭 → 앱 포커스 또는 새 창
  */
@@ -15,9 +15,7 @@ import {
 } from "workbox-precaching";
 import { clientsClaim } from "workbox-core";
 import { registerRoute, NavigationRoute } from "workbox-routing";
-import { NetworkOnly, StaleWhileRevalidate } from "workbox-strategies";
-import { ExpirationPlugin } from "workbox-expiration";
-import { CacheableResponsePlugin } from "workbox-cacheable-response";
+import { NetworkOnly } from "workbox-strategies";
 import { isPwaUpdateSafePath } from "./lib/pwa-update";
 
 declare const self: ServiceWorkerGlobalScope;
@@ -85,21 +83,11 @@ registerRoute(
   new NetworkOnly(),
 );
 
-// 콘텐츠 API (어휘·문법·한자·예문·커리큘럼): StaleWhileRevalidate
-registerRoute(
-  ({ url }) =>
-    /\/(vocab|grammar|kanji|sentences|curriculum)/.test(url.pathname),
-  new StaleWhileRevalidate({
-    cacheName: "nihongo-content",
-    plugins: [
-      new ExpirationPlugin({
-        maxEntries: 500,
-        maxAgeSeconds: 60 * 60 * 24 * 7,
-      }),
-      new CacheableResponsePlugin({ statuses: [0, 200] }),
-    ],
-  }),
-);
+// IndexedDB owns offline learning. A URL-only cache cannot isolate accounts.
+registerRoute(({ url }) => url.pathname.startsWith("/api/"), new NetworkOnly());
+self.addEventListener("activate", event => {
+  event.waitUntil(caches.delete("nihongo-content"));
+});
 
 // ── Push 알림 ─────────────────────────────────────────────────────────
 self.addEventListener("push", (event: PushEvent) => {

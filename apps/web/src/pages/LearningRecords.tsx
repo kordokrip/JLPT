@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
@@ -25,11 +25,6 @@ export default function LearningRecords() {
   const query = useQuery({
     queryKey: ["study-records", scope, window],
     queryFn: () => learningApi.records(window),
-    retry: 1,
-  });
-  const notes = useQuery({
-    queryKey: ["study-notes", scope],
-    queryFn: learningApi.notes,
     retry: 1,
   });
   const motivation = useQuery({
@@ -91,7 +86,6 @@ export default function LearningRecords() {
           </>
         )}
       </section>
-      {import.meta.env.VITE_ACCOUNT_PERSONALIZATION_ENABLED === 'true' && profile.data && <LearningInsights today={date} />}
       <div className="records-page__period" role="group" aria-label={t("study.period", { days: window === "7d" ? 7 : 30 })}>
         {(["7d", "30d"] as const).map((w) => (
           <button
@@ -227,7 +221,6 @@ export default function LearningRecords() {
           </section>
         </>
       )}
-      <StudyNote key={scope + date} noteScope="day" reference={date} />
       <section className="surface-panel space-y-3 p-4">
         <h2 className="text-xl font-bold">{t("study.allActivity")}</h2>
         <p className="text-sm">{t("study.allActivityHelp")}</p>
@@ -243,17 +236,8 @@ export default function LearningRecords() {
           <p>{t("study.loading")}</p>
         )}
       </section>
-      <section className="space-y-3">
-        <h2 className="text-xl font-bold">{t("study.memoranda")}</h2>
-        {notes.isError && <StudyRequestError error={notes.error} />}
-        {notes.data
-          ?.filter((n) => n.scope === "content" && n.text)
-          .map((n) => (
-            <p className="surface-panel whitespace-pre-wrap p-4" key={n.ref}>
-              {n.text}
-            </p>
-          ))}
-      </section>
+      {import.meta.env.VITE_ACCOUNT_PERSONALIZATION_ENABLED === 'true' && profile.data && <LearningInsights today={date} />}
+      <RecordsNotes key={scope} scope={scope} date={date} />
       <Link
         className={studyButton + " inline-flex items-center"}
         to={track === "jlpt-ja" ? "/stats" : "/records?detail=topik-progress"}
@@ -261,5 +245,51 @@ export default function LearningRecords() {
         {t("study.legacy")}
       </Link>
     </div>
+  );
+}
+
+function RecordsNotes({ scope, date }: { scope: string; date: string }) {
+  const { t } = useTranslation();
+  const id = useId();
+  const [open, setOpen] = useState(false);
+  const [opened, setOpened] = useState(false);
+  return (
+    <section className="space-y-3" aria-label={t("study.memoranda")}>
+      <button
+        type="button"
+        className={studyButton}
+        aria-expanded={open}
+        aria-controls={id}
+        onClick={() => { setOpen(!open); setOpened(true); }}
+      >
+        {t("study.memoranda")} · {t("study.journal")}
+      </button>
+      <div id={id} className="space-y-3" hidden={!open}>
+        {opened && <RecordsNotesContent scope={scope} date={date} />}
+      </div>
+    </section>
+  );
+}
+
+function RecordsNotesContent({ scope, date }: { scope: string; date: string }) {
+  const { t } = useTranslation();
+  const notes = useQuery({
+    queryKey: ["study-notes", scope],
+    queryFn: learningApi.notes,
+    retry: 1,
+  });
+  return (
+    <>
+      <StudyNote key={date} noteScope="day" reference={date} />
+      <h2 className="text-xl font-bold">{t("study.memoranda")}</h2>
+      {notes.isError && <StudyRequestError error={notes.error} />}
+      {notes.data
+        ?.filter((n) => n.scope === "content" && n.text)
+        .map((n) => (
+          <p className="surface-panel whitespace-pre-wrap p-4" key={n.ref}>
+            {n.text}
+          </p>
+        ))}
+    </>
   );
 }

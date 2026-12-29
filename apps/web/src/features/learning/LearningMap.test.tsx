@@ -38,7 +38,7 @@ function setAccount(id: string) {
 function Location() {
   return <output data-testid="location">{useLocation().pathname}</output>;
 }
-function mount(mapProfile: LearningProfile = profile, prepare?: (client: QueryClient) => void) {
+function mount(mapProfile: LearningProfile = profile, prepare?: (client: QueryClient) => void, combined = false) {
   const client = new QueryClient({ defaultOptions: {
     queries: { retry: false, retryDelay: 0 }, mutations: { retry: false },
   } });
@@ -49,7 +49,7 @@ function mount(mapProfile: LearningProfile = profile, prepare?: (client: QueryCl
       <I18nextProvider i18n={i18n}>
         <QueryClientProvider client={client}>
           <MemoryRouter initialEntries={["/"]}>
-            <LearningMap profile={mapProfile} onSetup={vi.fn()} />
+            <LearningMap combined={combined} profile={mapProfile} onSetup={vi.fn()} />
             <Location />
           </MemoryRouter>
         </QueryClientProvider>
@@ -73,6 +73,22 @@ beforeEach(async () => {
   vi.spyOn(learningApi, "motivation").mockResolvedValue(motivation(0));
   vi.spyOn(learningApi, "start").mockResolvedValue(session());
   vi.spyOn(learningApi, "status").mockResolvedValue({ ...session(), status: "abandoned" });
+});
+it("uses one overview for progress and a reviewed practice recommendation", async () => {
+  const overview = vi.spyOn(learningApi, "overview").mockResolvedValue({
+    profile, current:null, today_active_ms:180000,
+    motivation: { ...motivation(0), rules: { xp_scope:"guided-sessions", daily_cap:100, cap_scope:"track-local-day",level_step:100 } },
+    focus:{lesson_id:"lesson-2", attempts:12, misses:3},
+    catalog:{...catalog,lessons:[...catalog.lessons,{...catalog.lessons[0]!,id:"lesson-2",ordinal:2,title:"다른 상황"}]},
+  });
+  mount(profile, undefined, true);
+  const button = await screen.findByRole("button", {name:"다시 연습하기"});
+  expect(screen.getByRole("progressbar").getAttribute("value")).toBe("3");
+  expect(screen.getByText(/첫 응답 12건/)).toBeTruthy();
+  expect(overview).toHaveBeenCalledTimes(1);
+  for (const fn of [learningApi.current, learningApi.motivation, learningApi.lessons]) expect(fn).not.toHaveBeenCalled();
+  fireEvent.click(button);
+  await waitFor(() => expect(learningApi.start).toHaveBeenCalledWith(expect.any(String),"quick","lesson-2"));
 });
 afterEach(() => {
   cleanup();

@@ -2,7 +2,7 @@
 
 갱신: 2026-10-26. 상시 운영 에이전트를 만들지 않는다. 작업이 있을 때만 [AGENTS](../../AGENTS.md)의 역할을 호출한다. 현황은 [CURRENT_STATE](CURRENT_STATE.md), 검증은 [CI/CD](LOCAL_CICD_OPERATIONS.md), 모델 파일은 `.codex/agents/`가 기준이다.
 
-현재 출시 검증은 [세부 UI 감사](DETAIL_UI_AUDIT_2026-10-25.md)에 있다. 배포 source `6ecc203`과 문서 후속 커밋을 구분하고 같은 후보의 유효한 전체 테스트를 이유 없이 재실행하지 않는다. 임시 산출물 복구는 [정리 명세](REPOSITORY_MAINTENANCE_2026-10-14.md)를 따르며, 과거 통과를 새 배포 성공으로 기록하지 않는다.
+현재 출시 근거는 [보안 출시](SECURITY_HARDENING_2026-10-26.md), 미배포 작업은 [v1.1.0](UPGRADE_V1_1_0.md)에서 확인한다. 임시 산출물 복구는 [정리 명세](REPOSITORY_MAINTENANCE_2026-10-14.md)를 따르며, 과거 통과를 새 배포 성공으로 기록하지 않는다.
 
 ## 넘길 문맥 — 전체 대화 복제 금지
 

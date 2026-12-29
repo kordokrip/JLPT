@@ -226,5 +226,5 @@ function MapToday() {
   if (profile.isPending && !profileData) return <div className="app-page" role="status">{t("study.loading")}</div>;
   if (!profileData) return <div className="app-page"><StudyRequestError error={profile.error} />{!isStudyTrackConflict(profile.error) && <button className={studyButton} onClick={() => void profile.refetch()}>{t("study.retry")}</button>}</div>;
   if (!profileData.configured || editing) return <div className="app-page mx-auto max-w-3xl space-y-6"><header><p className="text-sm font-semibold text-[var(--accent)]">{profileData.learning_track === "jlpt-ja" ? "JLPT" : "TOPIK"} · {profileData.target_level}</p><h1 className="mt-2 text-3xl font-bold">{t("study.title")}</h1><p className="mt-2 text-[var(--text-secondary)]">{t("study.subtitle")}</p></header><ProfileForm key={scope} profile={profileData} onSaved={() => setEditing(false)} /><div className="grid grid-cols-2 gap-3">{(["learn", "records"] as const).map(path => <Link className={studyButton + " flex items-center"} key={path} to={"/" + path}>{t("study." + path)}</Link>)}</div></div>;
-  return <LearningMap profile={profileData} onSetup={() => setEditing(true)} />;
+  return <LearningMap combined={import.meta.env.VITE_LEARNING_OVERVIEW_ENABLED !== "false"} profile={profileData} onSetup={() => setEditing(true)} />;
 }

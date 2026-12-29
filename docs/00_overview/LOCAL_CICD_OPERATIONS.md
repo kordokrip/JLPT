@@ -4,6 +4,8 @@
 
 ## 테스트 선택표
 
+[v1.1.0 후보](UPGRADE_V1_1_0.md)는 개인화 켬·지도 통합 조회에서 연간/메모 펼침 전후 요청과 트랙 충돌을 검사한다. 원격 canonical seed-run 식별자 비교는 전체 콘텐츠 verifier를 대체하지 않는다.
+
 | 변경 | 개발 중 필수 | 배포 전 추가 |
 | --- | --- | --- |
 | 문서·에이전트 지침만 | diff, catalog/links/lifecycle, TOML/설정 검사, ops:status | 앱 배포 불필요 |

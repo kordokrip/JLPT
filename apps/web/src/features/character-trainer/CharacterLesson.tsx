@@ -68,6 +68,9 @@ export function CharacterLesson({ letters, model, controls, audio, language, loa
   const informational = model.stage === 'observe' || model.stage === 'write' || model.revealed;
   const similar = card && lookalikes.find(set => set.includes(card.char));
   const comparisons = similar ? letters.filter(item => item.id !== card?.id && similar.includes(item.char)) : [];
+  const mistaken = model.stage === 'quiz' && model.answer !== null && !model.correct
+    ? letters.filter(item => item.id !== card?.id && (language === 'ja' && card?.meaning ? item.meaning : item.reading) === model.answer)
+    : [];
   return <div className="app-page character-page">
     <header className="character-header">
       <p className="text-sm font-bold text-[var(--accent)]">{language === 'ja' ? 'JLPT · あ ア 漢' : 'TOPIK · 가 나 다'}</p>
@@ -129,6 +132,13 @@ export function CharacterLesson({ letters, model, controls, audio, language, loa
               {model.stage === 'quiz' && <>
                 <div className="character-choices">{model.choices.map(choice => <Button key={choice} variant="outline" aria-pressed={model.answer === choice} disabled={model.answer !== null} onClick={() => model.onAnswer(choice)}>{choice}</Button>)}</div>
                 {model.answer !== null && <div className="character-feedback" role="status"><strong>{model.correct ? c.correct : c.wrong}</strong><p>{c.answer}: {model.expected}</p></div>}
+                {mistaken.length === 1 && <div className="grid grid-cols-2 gap-2 text-center" aria-live="polite">
+                  {[card, mistaken[0]!].map((item, i) => <div key={item.id} className="surface-panel min-w-0 p-3 break-words">
+                    <p className="text-sm">{i ? c.yourChoice : c.answer}</p>
+                    <strong className="block text-3xl" lang={language}>{item.char}</strong>
+                    <p>{item.reading}</p>{item.meaning && <p>{item.meaning}</p>}
+                  </div>)}
+                </div>}
               </>}
               <div className="character-actions">
                 {model.stage === 'observe' && <Button onClick={() => model.onStage('recall')}>{c.nextStage}</Button>}

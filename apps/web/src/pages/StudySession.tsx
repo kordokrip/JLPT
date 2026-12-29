@@ -128,6 +128,7 @@ function SessionView({ scope, id }: { scope: string; id: string }) {
     setCache(s);
     setStorageOk(writeStudyLocal(scope, "session:" + id, s));
     void qc.invalidateQueries({ queryKey: ["study-current", scope] });
+    void qc.invalidateQueries({ queryKey: ["learning-overview", scope] });
     void qc.invalidateQueries({ queryKey: ["study-records", scope] });
     void qc.invalidateQueries({ queryKey: ["learning-lessons", scope] });
     void qc.invalidateQueries({ queryKey: ["learning-motivation", scope] });

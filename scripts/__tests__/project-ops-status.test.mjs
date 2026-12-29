@@ -3,10 +3,13 @@ import test from 'node:test';
 import { inspect } from 'node:util';
 
 import {
+  compareCanonicalManifest,
   parseCurrentState,
   parseR2AbsenceReport,
+  parseRemoteCanonicalManifest,
   safeDiagnostic,
   validateAuthProxyResponse,
+  validateCanonicalReleasePin,
   validateMigrationLedgerResponse,
   validateTopikTrackStatusResponse,
   validateWorkflowPolicy,
@@ -56,8 +59,77 @@ test('parseCurrentState extracts the immutable production identifiers', () => {
     workerVersion: 'worker-version',
     pagesUrl: 'https://9cc58a1f.nihongo-n3.pages.dev',
     pagesSourceSha: '2bd657e96d8a43c6d28efe414acd468c1abd0861',
+    contentSourceSha: null,
+    contentVersion: null,
     productionDeployment: '9cc58a1f-4772-4129-b90d-c819ca20d700',
   });
+});
+
+const release = {
+  sourceSha: 'a'.repeat(40),
+  contentVersion: 'content-v3-aaaaaaaaaaaaaaaaaaaa',
+  manifestSha256: 'a'.repeat(64),
+  parserVersion: 'content-parser-v3',
+  seedRunId: 'seed-00000000-0000-4000-8000-000000000000',
+  generatedAt: '2026-01-01T00:00:00.000Z',
+};
+
+const candidate = {
+  contentVersion: 'content-v3-bbbbbbbbbbbbbbbbbbbb',
+  manifestSha256: 'b'.repeat(64),
+  parserVersion: 'content-parser-v3',
+};
+
+test('release pin must identify the immutable source and manifest in CURRENT_STATE', () => {
+  const current = parseCurrentState([
+    '| content source SHA | `' + release.sourceSha + '` |',
+    '| manifest | `' + release.contentVersion + '` |',
+  ].join('\n'));
+  assert.equal(validateCanonicalReleasePin(release, current), null);
+  assert.match(validateCanonicalReleasePin({ ...release, sourceSha: 'main' }, current), /invalid/u);
+  assert.match(validateCanonicalReleasePin({ ...release, manifestSha256: 'b'.repeat(64) }, current), /invalid/u);
+  assert.match(validateCanonicalReleasePin({ ...release, sourceSha: 'b'.repeat(40) }, current), /disagrees/u);
+  assert.match(validateCanonicalReleasePin(release, { ...current, contentVersion: candidate.contentVersion }), /disagrees/u);
+});
+
+test('manifest comparison detects a genuine local match, candidate difference, and missing evidence', () => {
+  assert.equal(compareCanonicalManifest(release, release).status, 'pass');
+  assert.equal(compareCanonicalManifest(release, candidate).outcome, 'expected-version-difference');
+  assert.equal(compareCanonicalManifest(release, candidate).status, 'warn');
+  assert.equal(compareCanonicalManifest(release, undefined).outcome, 'comparison-unavailable');
+  assert.equal(compareCanonicalManifest(release, undefined).status, 'warn');
+  assert.equal(compareCanonicalManifest(release, { ...release, manifestSha256: `${'a'.repeat(20)}${'b'.repeat(44)}` }).outcome, 'mismatch');
+  assert.equal(compareCanonicalManifest(release, { ...release, parserVersion: 'content-parser-v4' }).outcome, 'mismatch');
+});
+
+test('remote manifest comparison checks full digest, parser, and exact seed run, not just a version prefix', () => {
+  const compareRemote = (observation) => compareCanonicalManifest(release, observation, { remote: true });
+  assert.equal(compareRemote(release).status, 'pass');
+  assert.equal(compareRemote({ ...release, ...candidate }).status, 'fail');
+  assert.equal(compareRemote({ ...release, manifestSha256: `${'a'.repeat(20)}${'b'.repeat(44)}` }).outcome, 'mismatch');
+  assert.equal(compareRemote({ ...release, seedRunId: 'seed-11111111-1111-4111-8111-111111111111' }).outcome, 'mismatch');
+  assert.equal(compareRemote({ ...release, generatedAt: '2026-01-02T00:00:00.000Z' }).outcome, 'mismatch');
+  assert.equal(compareRemote({ ...release, parserVersion: 'content-parser-v4' }).outcome, 'mismatch');
+  assert.equal(compareRemote(null).outcome, 'mismatch', 'an empty queried ledger is a mismatch');
+  assert.equal(compareRemote(undefined).outcome, 'comparison-unavailable', 'an unavailable query is not a mismatch');
+  assert.equal(compareRemote(undefined).status, 'fail');
+  assert.equal(compareCanonicalManifest(null, release, { remote: true }).outcome, 'comparison-unavailable');
+});
+
+test('remote canonical manifest parser distinguishes empty query results from invalid response data', () => {
+  const queryRow = {
+    content_version: release.contentVersion,
+    manifest_sha256: release.manifestSha256,
+    parser_version: release.parserVersion,
+    run_id: release.seedRunId,
+    generated_at: release.generatedAt,
+  };
+  const { sourceSha, ...expected } = release;
+  assert.deepEqual(parseRemoteCanonicalManifest([{ success: true, results: [queryRow] }]), expected);
+  assert.equal(parseRemoteCanonicalManifest([{ success: true, results: [] }]), null);
+  for (const output of [null, [], [{ results: [] }], [{ success: false, results: [] }], [{ success: true, results: [{}] }], [{ success: true, results: [queryRow, queryRow] }]]) {
+    assert.throws(() => parseRemoteCanonicalManifest(output), /invalid canonical manifest/u);
+  }
 });
 
 test('migration ledger accepts the parsed Production baseline after the 0028 upgrade', () => {

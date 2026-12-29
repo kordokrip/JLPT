@@ -18,7 +18,8 @@ import {
   type LearningRecords,
 } from "@nihongo-n3/shared";
 import type { AppEnv } from "../types.js";
-import { learningMotivation, learningTimezone, studyRewardStatement } from "../lib/motivation.js";
+import { learningMotivation, learningTimezone, studyDate, studyRewardStatement } from "../lib/motivation.js";
+import { insightDateStart } from "../lib/learning-insights.js";
 import { cfAccessAuth } from "../middleware/auth.js";
 import { ok, badRequest, conflict, notFound } from "../lib/response.js";
 import {
@@ -238,13 +239,55 @@ routes.put("/learning/profile", async (c) => {
     .run();
   return ok(c, { ...p, learning_track: track, configured: true });
 });
-routes.get("/study/sessions", async (c) => {
-  const row = await c.env.DB.prepare(
+async function openSession(db: DB, user: string, track: string) {
+  const row = await db.prepare(
     "SELECT * FROM study_sessions WHERE user_id=? AND learning_track=? AND status IN ('active','paused') LIMIT 1",
   )
-    .bind(c.get("userId"), c.get("learningTrack"))
+    .bind(user, track)
     .first<SessionRow>();
-  return ok(c, row ? await sessionDto(c.env.DB, row) : null);
+  return row ? sessionDto(db, row) : null;
+}
+routes.get("/study/sessions", async (c) => {
+  return ok(c, await openSession(c.env.DB, c.get("userId"), c.get("learningTrack")));
+});
+routes.get("/learning/overview", async (c) => {
+  const db = c.env.DB, user = c.get("userId"), track = c.get("learningTrack");
+  const profile = await profileFor(db, user, track);
+  const now = Math.floor(Date.now() / 1000);
+  const midnight = insightDateStart(studyDate(now, profile.timezone), profile.timezone);
+  const [current, motivation, catalog, summary] = await Promise.all([
+    openSession(db, user, track), learningMotivation(db, user, track),
+    lessonCatalog(db, user, profile),
+    db.prepare(`SELECT coalesce(sum(st.active_ms),0) AS active_ms FROM study_sessions s
+      JOIN study_steps st ON st.session_id=s.id WHERE s.user_id=? AND s.learning_track=?
+      AND st.request_id IS NOT NULL AND st.submitted_at BETWEEN ? AND ?`)
+      .bind(user, track, midnight, now).first<{active_ms:number}>(),
+  ]);
+  // 강성호: 최초 응답 표본과 검수된 연결이 모두 있는 경우에만 다른 상황으로 안내한다.
+  let focus: {lesson_id:string; attempts:number; misses:number} | null = null;
+  if (!current && motivation.due_count === 0 && catalog.lessons.length) {
+    const rows = await db.prepare(`WITH attempts AS (
+      SELECT st.content_ref,st.section,st.correct,count(*) OVER (PARTITION BY st.section) AS sample
+      FROM study_sessions s JOIN study_steps st ON st.session_id=s.id
+      WHERE s.user_id=? AND s.learning_track=? AND s.level=? AND st.level=s.level
+      AND st.request_id IS NOT NULL AND st.phase='practice' AND st.correct IS NOT NULL
+      AND st.submitted_at BETWEEN ? AND ?
+    ), missed AS (
+      SELECT a.section,a.sample,l.concept_ref,count(*) AS misses
+      FROM attempts a JOIN content_learning_links l ON l.question_ref=a.content_ref
+      AND l.learning_track=? AND l.status='approved' WHERE a.correct=0 AND a.sample>=10
+      GROUP BY a.section,a.sample,l.concept_ref HAVING count(*)>=2
+    ) SELECT e.lesson_id,e.lesson_version,m.sample AS attempts,m.misses
+      FROM missed m JOIN learning_lesson_entries e ON e.content_ref=m.concept_ref AND e.phase='learn'
+      JOIN learning_lessons l ON l.id=e.lesson_id AND l.version=e.lesson_version
+      WHERE l.learning_track=? AND l.level=? AND l.is_published=1
+      ORDER BY m.misses DESC,l.ordinal,e.lesson_id`)
+      .bind(user,track,profile.target_level,now-30*86400,now,track,track,profile.target_level)
+      .all<{lesson_id:string;lesson_version:string;attempts:number;misses:number}>();
+    const hit = rows.results.find(r => catalog.lessons.some(l => l.id===r.lesson_id && l.version===r.lesson_version && !l.completed));
+    if (hit) focus = {lesson_id:hit.lesson_id, attempts:hit.attempts, misses:hit.misses};
+  }
+  return ok(c, {profile, current, motivation, catalog, focus, today_active_ms:summary?.active_ms ?? 0});
 });
 routes.post("/study/sessions", async (c) => {
   const parsed = z
@@ -820,6 +863,7 @@ const expectedTrackQuery = z.object({
 });
 const definitions = [
   ["get", "/learning/profile"],
+  ["get", "/learning/overview"],
   ["get", "/learning/motivation"],
   ["get", "/learning/lessons"],
   ["put", "/learning/profile"],
@@ -929,6 +973,11 @@ mountLegacyRouteWithOpenApiDocs(
             schema:
               path === "/learning/profile"
                 ? z.object({ data: learningProfileSchema })
+                : path === "/learning/overview" ? z.object({data:z.object({
+                    profile:learningProfileSchema, current:studySessionSchema.nullable(),
+                    motivation:learningMotivationSchema, catalog:learningLessonCatalogSchema,
+                    today_active_ms:z.number(), focus:z.object({lesson_id:z.string(), attempts:z.number(), misses:z.number()}).nullable(),
+                  })})
                 : path === '/learning/lessons' ? z.object({data:learningLessonCatalogSchema})
                 : path.startsWith("/study/")
                   ? z.object({

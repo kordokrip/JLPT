@@ -2,7 +2,7 @@
 
 `pnpm docs:catalog`로 생성합니다. Git 관리 대상과 새 파일 중 ignore되지 않은 현재 파일을 포함하며, 삭제 예정 파일·의존성·빌드·로컬 DB·비밀·증적 원문은 제외합니다.
 
-총 **1000개**. 폴더 역할·보존 기준은 [프로젝트 인벤토리](PROJECT_INVENTORY.md)를 참조합니다.
+총 **1004개**. 폴더 역할·보존 기준은 [프로젝트 인벤토리](PROJECT_INVENTORY.md)를 참조합니다.
 
 | 분류 | 파일 수 |
 | --- | ---: |
@@ -17,15 +17,15 @@
 | UI 컴포넌트 | 25 |
 | Worker 진입점 및 설정 | 22 |
 | 공통 API 및 학습 계약 | 21 |
-| 로컬 운영 스크립트 및 테스트 | 34 |
+| 로컬 운영 스크립트 및 테스트 | 35 |
 | 루트 실행 및 정책 | 22 |
 | 문서 이력 | 1 |
 | 문서 진입점 | 3 |
 | 브라우저 시각 기준 | 60 |
 | 브라우저 테스트 및 설정 | 37 |
 | 브랜드 및 PWA 자산 | 18 |
-| 앱 회귀 테스트 | 85 |
-| 운영 문서 | 32 |
+| 앱 회귀 테스트 | 87 |
+| 운영 문서 | 33 |
 | 웹 공통 상태·계약·음성 | 50 |
 | 웹 진입점 및 설정 | 8 |
 | 콘텐츠 증적 및 리뷰 | 82 |
@@ -523,6 +523,7 @@
 - [scripts/lib/qa-target-policy.mjs](../../scripts/lib/qa-target-policy.mjs)
 - [scripts/lib/release-evidence.mjs](../../scripts/lib/release-evidence.mjs)
 - [scripts/post-deploy-observe.mjs](../../scripts/post-deploy-observe.mjs)
+- [scripts/project-ops-status-release.json](../../scripts/project-ops-status-release.json)
 - [scripts/project-ops-status.mjs](../../scripts/project-ops-status.mjs)
 - [scripts/purge-r2-pronunciation.mjs](../../scripts/purge-r2-pronunciation.mjs)
 - [scripts/qa-accounts.mjs](../../scripts/qa-accounts.mjs)
@@ -705,6 +706,7 @@
 - [apps/api/src/__tests__/learning-insights.test.ts](../../apps/api/src/__tests__/learning-insights.test.ts)
 - [apps/api/src/__tests__/maintenance-background.test.ts](../../apps/api/src/__tests__/maintenance-background.test.ts)
 - [apps/api/src/__tests__/observability-alerts.test.ts](../../apps/api/src/__tests__/observability-alerts.test.ts)
+- [apps/api/src/__tests__/public-cache.test.ts](../../apps/api/src/__tests__/public-cache.test.ts)
 - [apps/api/src/__tests__/push-encryption.test.ts](../../apps/api/src/__tests__/push-encryption.test.ts)
 - [apps/api/src/__tests__/push-subscription.test.ts](../../apps/api/src/__tests__/push-subscription.test.ts)
 - [apps/api/src/__tests__/reminder-scheduled-time.test.ts](../../apps/api/src/__tests__/reminder-scheduled-time.test.ts)
@@ -767,6 +769,7 @@
 - [apps/web/src/pages/__tests__/CharacterTrainer.test.ts](../../apps/web/src/pages/__tests__/CharacterTrainer.test.ts)
 - [apps/web/src/pages/__tests__/Curriculum.test.ts](../../apps/web/src/pages/__tests__/Curriculum.test.ts)
 - [apps/web/src/pages/__tests__/LearnHub.test.ts](../../apps/web/src/pages/__tests__/LearnHub.test.ts)
+- [apps/web/src/pages/__tests__/LearningRecords.test.tsx](../../apps/web/src/pages/__tests__/LearningRecords.test.tsx)
 - [apps/web/src/pages/__tests__/Quiz.test.tsx](../../apps/web/src/pages/__tests__/Quiz.test.tsx)
 - [apps/web/src/pages/__tests__/QuizListening.test.ts](../../apps/web/src/pages/__tests__/QuizListening.test.ts)
 - [apps/web/src/pages/__tests__/QuizResult.test.tsx](../../apps/web/src/pages/__tests__/QuizResult.test.tsx)
@@ -818,6 +821,7 @@
 - [docs/00_overview/SUB_AGENT_HANDOFF.md](../../docs/00_overview/SUB_AGENT_HANDOFF.md)
 - [docs/00_overview/TOPIK_GOOGLE_SPEECH_INCIDENT_2026-08-23.md](../../docs/00_overview/TOPIK_GOOGLE_SPEECH_INCIDENT_2026-08-23.md)
 - [docs/00_overview/UNIFIED_FRONTEND_DESIGN_2026-10-14.md](../../docs/00_overview/UNIFIED_FRONTEND_DESIGN_2026-10-14.md)
+- [docs/00_overview/UPGRADE_V1_1_0.md](../../docs/00_overview/UPGRADE_V1_1_0.md)
 
 ## 웹 공통 상태·계약·음성
 

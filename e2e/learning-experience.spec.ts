@@ -440,6 +440,7 @@ test("a stale device track cannot save a day note into the other track", async (
   await register(page, "ja");
   await page.getByRole("button", { name: "保存", exact: true }).click();
   await page.goto("/records");
+  await page.getByRole("button", { name: /自分の単語帳.*今日のひとこと/ }).click();
   const note = page.getByRole("textbox");
   await expect(note).toBeVisible();
   // 강성호 2026-10-14: 초기 계정/통계 조회가 끝난 stale 화면에서 제출 충돌을 검사한다.

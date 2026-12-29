@@ -604,6 +604,200 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/learning/overview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** GET /learning/overview */
+        get: {
+            parameters: {
+                query?: {
+                    expected_track?: "jlpt-ja" | "topik-ko";
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description Account and track scoped data */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: {
+                                profile: {
+                                    /** @enum {string} */
+                                    target_level: "N5" | "N4" | "N3" | "N2" | "N1" | "1" | "2" | "3" | "4" | "5" | "6";
+                                    /** @enum {string} */
+                                    instruction_language: "ko" | "ja" | "en";
+                                    /** @default 20 */
+                                    daily_minutes: 10 | 20 | 30;
+                                    timezone: string;
+                                    /** @enum {string} */
+                                    learning_track: "jlpt-ja" | "topik-ko";
+                                    configured: boolean;
+                                };
+                                current: {
+                                    id: string;
+                                    /** @enum {string} */
+                                    learning_track: "jlpt-ja" | "topik-ko";
+                                    /** @enum {string} */
+                                    level: "N5" | "N4" | "N3" | "N2" | "N1" | "1" | "2" | "3" | "4" | "5" | "6";
+                                    daily_minutes: number;
+                                    /**
+                                     * @default daily
+                                     * @enum {string}
+                                     */
+                                    mode: "quick" | "daily";
+                                    lesson_id?: string;
+                                    lesson_version?: string;
+                                    /** @enum {string} */
+                                    status: "active" | "paused" | "completed" | "abandoned";
+                                    created_at: number;
+                                    updated_at: number;
+                                    steps: {
+                                        id: string;
+                                        ordinal: number;
+                                        /** @enum {string} */
+                                        phase: "review" | "learn" | "practice" | "retry";
+                                        ref: {
+                                            /** @enum {string} */
+                                            track: "jlpt-ja" | "topik-ko";
+                                            /** @enum {string} */
+                                            type: "vocab" | "grammar" | "kanji" | "sentence" | "sysprog" | "homophone" | "jlpt-practice" | "topik-owner-item" | "topik-practice";
+                                            id: string;
+                                            version: string;
+                                        };
+                                        section: string;
+                                        level: string;
+                                        prompt: string;
+                                        reading: string | null;
+                                        choices: string[];
+                                        audio: {
+                                            /** @enum {string} */
+                                            language: "ja" | "ko";
+                                            text: string;
+                                        } | null;
+                                        /** @enum {string} */
+                                        mode: "recall" | "choice" | "writing";
+                                        revealed: boolean;
+                                        submitted: boolean;
+                                        correct: boolean | null;
+                                        answer: string | null;
+                                        rating: string | null;
+                                        solution: {
+                                            explanation: string;
+                                            answer: string | null;
+                                            sample: string | null;
+                                        } | null;
+                                    }[];
+                                    notices: string[];
+                                } | null;
+                                motivation: {
+                                    streak: number;
+                                    longest_streak: number;
+                                    xp: number;
+                                    level: number;
+                                    due_count: number;
+                                    badges: {
+                                        id: string;
+                                        earned_at: string;
+                                    }[];
+                                    rules?: {
+                                        /** @enum {string} */
+                                        xp_scope: "guided-sessions";
+                                        /** @enum {number} */
+                                        daily_cap: 100;
+                                        /** @enum {string} */
+                                        cap_scope: "track-local-day";
+                                        /** @enum {number} */
+                                        level_step: 100;
+                                    };
+                                };
+                                catalog: {
+                                    /** @enum {string} */
+                                    level: "N5" | "N4" | "N3" | "N2" | "N1" | "1" | "2" | "3" | "4" | "5" | "6";
+                                    lessons: {
+                                        id: string;
+                                        version: string;
+                                        title: string;
+                                        ordinal: number;
+                                        completed: boolean;
+                                        active_session_id: string | null;
+                                    }[];
+                                    next_lesson_id: string | null;
+                                };
+                                today_active_ms: number;
+                                focus: {
+                                    lesson_id: string;
+                                    attempts: number;
+                                    misses: number;
+                                } | null;
+                            };
+                        };
+                    };
+                };
+                /** @description Invalid input */
+                400: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Authentication required */
+                401: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Not found */
+                404: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Conflicting state */
+                409: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+                /** @description Study content withdrawn; saved history is retained */
+                410: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": components["schemas"]["ProblemDetail"];
+                    };
+                };
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/learning/motivation": {
         parameters: {
             query?: never;
@@ -6772,6 +6966,8 @@ export interface paths {
             parameters: {
                 query: {
                     expected_track?: "jlpt-ja" | "topik-ko";
+                    lesson_limit?: number;
+                    lesson_cursor?: string;
                     year: string;
                 };
                 header?: never;
@@ -6780,7 +6976,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Saved evidence only; saved counts overlap guided metrics. Latest 200 completed lesson sessions with explicit truncation. */
+                /** @description Saved evidence only; saved counts overlap guided metrics. Defaults to the latest 200 completed lesson sessions with explicit truncation. Supply lesson_limit for a cursor page; use a non-null completed_lessons_next_cursor as lesson_cursor with the same date or year. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6808,6 +7004,7 @@ export interface paths {
                                     correct: number;
                                 }[];
                                 completed_lessons_truncated: boolean;
+                                completed_lessons_next_cursor?: string | null;
                                 year: number;
                                 total_study_days: number;
                                 months: {
@@ -6835,7 +7032,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Invalid or out-of-range date */
+                /** @description Invalid date or completed lesson pagination parameters */
                 400: {
                     headers: {
                         [name: string]: unknown;
@@ -6884,6 +7081,8 @@ export interface paths {
             parameters: {
                 query: {
                     expected_track?: "jlpt-ja" | "topik-ko";
+                    lesson_limit?: number;
+                    lesson_cursor?: string;
                     date: string;
                 };
                 header?: never;
@@ -6892,7 +7091,7 @@ export interface paths {
             };
             requestBody?: never;
             responses: {
-                /** @description Saved evidence only; saved counts overlap guided metrics. Latest 200 completed lesson sessions with explicit truncation. */
+                /** @description Saved evidence only; saved counts overlap guided metrics. Defaults to the latest 200 completed lesson sessions with explicit truncation. Supply lesson_limit for a cursor page; use a non-null completed_lessons_next_cursor as lesson_cursor with the same date or year. */
                 200: {
                     headers: {
                         [name: string]: unknown;
@@ -6920,6 +7119,7 @@ export interface paths {
                                     correct: number;
                                 }[];
                                 completed_lessons_truncated: boolean;
+                                completed_lessons_next_cursor?: string | null;
                                 date: string;
                                 day: {
                                     date: string;
@@ -6942,7 +7142,7 @@ export interface paths {
                         };
                     };
                 };
-                /** @description Invalid or out-of-range date */
+                /** @description Invalid date or completed lesson pagination parameters */
                 400: {
                     headers: {
                         [name: string]: unknown;

@@ -1,5 +1,8 @@
 // Operational UI copy only; no new learning content or answers.
 export const studyKo = {
+  map: { title: "학습 지도", done: "완료", current: "현재 위치", available: "선택 가능", resume: "이어서 공부", review: "복습하기", next: "다음 레슨 시작", unavailable: "학습 상태를 확인하고 있어요. 연결 후 다시 시도해 주세요.", empty: "이 급수에 공개된 레슨이 아직 없어요.", complete: "공개된 레슨을 모두 마쳤어요.", activeNoticeTitle: "진행 중인 학습", activeNotice: "진행 중인 학습이 있어요. 다른 레슨을 시작하기 전에 이어서 공부할지 확인해 주세요.", later: "나중에", free: "자유 연습", routine: "20분 공부 시작", setup: "목표 설정", position: "현재 위치로", group: "레슨", retry: "다시 시도", close: "세션 닫기",
+    today: "오늘 안내 학습 · {{minutes}} / {{goal}}분", practice: "다시 연습하기", reason: "최근 30일 이 영역의 첫 응답 {{attempts}}건 중 이 개념에서 {{misses}}번 틀렸어요."
+  },
   period: "최근 {{days}}일",
   previous: "이전 항목",
   allActivityHelp:
@@ -195,6 +198,9 @@ export const studyKo = {
   jlptWelcome: "N5–N1의 공개 콘텐츠로 이해·문제·복습을 연결합니다.",
 };
 export const studyJa: typeof studyKo = {
+  map: { title: "学習マップ", done: "完了", current: "現在地", available: "選べます", resume: "続きから学習", review: "復習する", next: "次のレッスンを始める", unavailable: "学習状況を確認中です。接続後にもう一度お試しください。", empty: "このレベルで公開中のレッスンはまだありません。", complete: "公開中のレッスンをすべて完了しました。", activeNoticeTitle: "進行中の学習", activeNotice: "進行中の学習があります。別のレッスンを選ぶ前に、続きから学習するか確認してください。", later: "あとで", free: "自由練習", routine: "20分の学習を始める", setup: "目標を設定", position: "現在地へ", group: "レッスン", retry: "再試行", close: "セッションを閉じる",
+    today: "今日のガイド学習 · {{minutes}} / {{goal}} 分", practice: "もう一度練習", reason: "直近30日、この分野の初回回答{{attempts}}件のうち、この項目で{{misses}}回間違えました。"
+  },
   period: "過去{{days}}日",
   previous: "前の項目",
   allActivityHelp:
@@ -391,6 +397,9 @@ export const studyJa: typeof studyKo = {
   jlptWelcome: "N5–N1の公開コンテンツで、理解・問題・復習をつなぎます。",
 };
 export const studyEn: typeof studyKo = {
+  map: { title: "Learning map", done: "Completed", current: "Current", available: "Available", resume: "Resume learning", review: "Review now", next: "Start next lesson", unavailable: "We are checking your learning status. Reconnect and try again.", empty: "There are no published lessons for this level yet.", complete: "You completed all published lessons.", activeNoticeTitle: "Learning in progress", activeNotice: "You have a session in progress. Confirm whether you want to continue it before starting another lesson.", later: "Not now", free: "Free practice", routine: "Start 20-minute routine", setup: "Set goals", position: "Go to current", group: "Lessons", retry: "Retry", close: "Close session",
+    today: "Guided today · {{minutes}} / {{goal}} min", practice: "Practice again", reason: "In the last 30 days, you missed this concept {{misses}} times in {{attempts}} first attempts in this section."
+  },
   period: "Last {{days}} days",
   previous: "Previous item",
   allActivityHelp:

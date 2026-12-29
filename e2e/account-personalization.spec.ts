@@ -18,6 +18,8 @@ test.describe("account personalization — real isolated Worker/D1", () => {
         expect((await page.request.put('/api/v1/account/preferences',{headers:{'X-Account-Id':me.id},data:{theme,accent}})).status()).toBe(200);
         await page.goto('/records');
         await expect(page.getByRole('region',{name:'一年の学習',exact:true})).toBeVisible();
+        await page.getByRole('button',{name:'一年の学習',exact:true}).click();
+        await expect(page.locator('section[aria-label="一年の学習"] table').first()).toBeAttached();
         await expect(page.locator('[data-account-accent]')).toHaveAttribute('data-account-accent',accent);
         if(theme==='dark')await expect(page.locator('html')).toHaveClass(/dark/);
         else await expect(page.locator('html')).not.toHaveClass(/dark/);
@@ -126,6 +128,7 @@ test.describe("account personalization — real isolated Worker/D1", () => {
     await expect(
       page.getByRole("region", { name: "한 해의 학습", exact: true }),
     ).toBeVisible();
+    await page.getByRole("button", { name: "한 해의 학습", exact: true }).click();
     await expect(
       page.getByRole("region", { name: "학습 달력", exact: true }),
     ).toBeVisible();

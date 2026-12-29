@@ -10,15 +10,17 @@ for (const level of ['N5', 'N4', 'N3', 'N2', 'N1', '1', '2', '3', '4', '5', '6']
     await page.setViewportSize({ width: 390, height: 844 });
     const ja = !level.startsWith('N');
     const title = ja ? '予約と変更・〜なので' : '확인 · 의식적인 노력·습관';
-    await page.route('**/api/v1/learning/lessons?**', async route => {
-      expect(new URL(route.request().url()).searchParams.get('level')).toBe(level);
-      await route.fulfill({ json: { ok: true, data: {
+    await page.route('**/api/v1/learning/overview?**', async route => {
+      const response = await route.fetch();
+      const body = await response.json();
+      expect(body.data.profile.target_level).toBe(level);
+      await route.fulfill({ response, json: { ...body, data: { ...body.data, catalog: {
         level, next_lesson_id: 'map-fixture-3',
         lessons: Array.from({ length: 20 }, (_, index) => ({
           id: `map-fixture-${index + 1}`, version: 'ui-only-v1', ordinal: index + 1,
           title: `${title} ${index + 1}`, completed: index < 2, active_session_id: null,
         })),
-      } } });
+      } } } });
     });
     await page.goto('/welcome');
     await page.getByRole('combobox').selectOption(ja ? 'ja' : 'ko');

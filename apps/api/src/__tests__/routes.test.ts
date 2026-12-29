@@ -2824,6 +2824,17 @@ describe('learning experience contract', () => {
     const response=await fetch('/api/v1/study/sessions'+path,{method,headers,...(body===undefined?{}:{body:JSON.stringify(body)})});
     return {response,body:await response.json<{data:import('@nihongo-n3/shared').StudySession}>()};
   }
+  it('scopes the private overview and reuses the public session projection', async () => {
+    const headers = await learner('jlpt-ja', 'N5');
+    const url = '/api/v1/learning/overview?expected_track=';
+    expect((await fetch(url+'topik-ko',{headers})).status).toBe(409);
+    const initial = await fetch(url+'jlpt-ja',{headers});
+    expect(initial.headers.get('cache-control')).toContain('no-store');
+    expect(await initial.json()).toMatchObject({data:{current:null,focus:null,today_active_ms:0,catalog:{level:'N5'}}});
+    const quick = await callSession(headers, '', {request_id:crypto.randomUUID(),mode:'quick'});
+    const data = (await (await fetch(url+'jlpt-ja',{headers})).json<{data:{current:unknown}}>()).data;
+    expect(data.current).toEqual(quick.body.data);
+  });
   it('quick lessons expose mode, resume the open session and keep legacy callers daily', async () => {
     const headers = await learner('jlpt-ja', 'N5');
     const quick = await callSession(headers, '', { request_id: crypto.randomUUID(), mode: 'quick' });
@@ -3421,6 +3432,26 @@ describe('learning experience contract', () => {
     await db.prepare('UPDATE learning_lessons SET is_published=1 WHERE id=? AND version=?').bind(id,version).run();
     return {id,version,track,refs};
   }
+  it("recommends only approved links after ten scored first attempts in the same section", async () => {
+    const fixture = await publishedTestLesson("N5");
+    const headers = await learner(fixture.track, "N5");
+    const db = (env as typeof env & { DB:D1Database }).DB;
+    const session = (await callSession(headers,"",{request_id:crypto.randomUUID(),lesson_id:fixture.id})).body.data;
+    await callSession(headers,"/"+session.id,{status:"abandoned"},"PATCH");
+    const ref = studyRefKey(fixture.refs[2]!);
+    const check = async () => (await json<{data:{focus:unknown}}>("/api/v1/learning/overview",{headers})).data.focus;
+    const insert = (i:number,phase:string) => db.prepare(`INSERT INTO study_steps
+      (id,session_id,ordinal,phase,content_ref,content_type,content_id,section,level,public_json,solution_json,request_id,correct,submitted_at)
+      VALUES (?,?,?,?,?,'jlpt-practice','fixture','vocab','N5','{}','{}',?,?,unixepoch())`)
+      .bind(crypto.randomUUID(),session.id,10+i,phase,ref,crypto.randomUUID(),i<2?0:1);
+    await db.batch(Array.from({length:10},(_,i)=>insert(i,i===9?"retry":"practice")));
+    expect(await check()).toBeNull();
+    await insert(10,"practice").run();
+    expect(await check()).toEqual({lesson_id:fixture.id,attempts:10,misses:2});
+    await db.prepare("UPDATE content_learning_links SET status='draft' WHERE question_ref=?").bind(ref).run();
+    expect(await check()).toBeNull();
+    await db.prepare("UPDATE learning_lessons SET is_published=0 WHERE id=? AND version=?").bind(fixture.id,fixture.version).run();
+  });
   it.each(['N5','N4','N3','N2','N1','1','2','3','4','5','6'])('published lesson at %s starts, pauses, resumes and records accepted completion',async(level)=>{
     const fixture=await publishedTestLesson(level),headers=await learner(fixture.track,level),db=(env as typeof env & {DB:D1Database}).DB;
     const before=await json<{data:import('@nihongo-n3/shared').LearningLessonCatalog}>('/api/v1/learning/lessons?level='+level,{headers});

@@ -35,6 +35,7 @@ export type Env = {
   /** Blue/green cutover guard: off | read-only */
   MAINTENANCE_MODE?:   string;
   /** Git commit or deployment identifier injected by CI. */
+  PUBLIC_CONTENT_VERSION?: string;
   RELEASE_SHA?:        string;
   /** Preview-only 5xx observability canary secret. Never configure in production. */
   OBSERVABILITY_CANARY_TOKEN?: string;
